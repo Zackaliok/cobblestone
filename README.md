@@ -23,6 +23,7 @@ développé pour l'instant.
 | Éditeur WYSIWYG (Editor.js) + éditeur source, aller-retour sans perte | ✅ |
 | Tableaux éditables dans le WYSIWYG : cellules, ajout / suppression de lignes et colonnes, en-tête | ✅ |
 | Menu « / » du WYSIWYG : recherche, résultat le plus pertinent présélectionné, Entrée pour l'insérer | ✅ |
+| Raccourcis Markdown dans le WYSIWYG : `## `, `- `, `1. `, `> `, `[ ] ` en début de ligne, `---` et ```` ``` ```` + Entrée | ✅ |
 | Aperçu MDX avec `Callout`, `Accordion` et liens cliquables | ✅ |
 | Syntaxe Markdown étendue : tableaux, tâches, notes, définitions, ==surligné==, H~2~O, x^2^, `{#ancre}`, code coloré | ✅ |
 | Émojis : menu au `:` dans les deux éditeurs (récents + recherche), `:rocket:` rendu dans l'aperçu | ✅ |
