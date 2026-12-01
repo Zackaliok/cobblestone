@@ -753,6 +753,67 @@ button {
   white-space: nowrap;
 }
 
+/* Menu « / » du WYSIWYG (positionné sous le `/`) */
+.slash-menu {
+  z-index: 20;
+  width: 300px;
+  max-height: 320px;
+}
+
+.slash-menu .suggestions__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+}
+
+.slash-menu__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: var(--bg-inset);
+  color: var(--text-dim);
+}
+
+.slash-menu__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.slash-menu__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slash-menu__markdown {
+  flex: none;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.slash-menu .suggestions__item.is-active .slash-menu__markdown {
+  color: var(--text-dim);
+}
+
+/* Icône en lettres (« H2 », « T ») des menus « / » et « + » */
+.block-text-icon {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
 /* --- éditeur source ------------------------------------------------------ */
 
 .source-editor {
