@@ -1,11 +1,4 @@
-import Checklist from '@editorjs/checklist';
-import EditorJS, { type OutputData } from '@editorjs/editorjs';
-import Delimiter from '@editorjs/delimiter';
-import Header from '@editorjs/header';
-import InlineCode from '@editorjs/inline-code';
-import List from '@editorjs/list';
-import Marker from '@editorjs/marker';
-import Quote from '@editorjs/quote';
+import EditorJS, { type EditorConfig, type OutputData } from '@editorjs/editorjs';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -15,29 +8,19 @@ import {
 } from '../../core/parser/MDXEditorConverter';
 import { parseFrontmatter, serializeDocument } from '../../core/parser/MDXParser';
 import { resolveImagePath } from '../../core/filesystem/FileSystem';
-import { ImageTool, type ImageToolConfig } from '../editor/ImageTool';
-import { CalloutTool } from '../editor/CalloutTool';
-import { MdxBlockTool } from '../editor/MdxBlockTool';
-import { TableTool } from '../editor/TableTool';
+import type { ImageToolConfig } from '../editor/ImageTool';
+import { installMarkdownShortcuts } from '../editor/markdownShortcuts';
+import { blockCommands, EDITOR_I18N, editorTools } from '../editor/tools';
 import { EmojiAutocomplete } from './EmojiAutocomplete';
 import { useDocStore } from '../store/DocStore';
 import { FrontmatterPanel } from './FrontmatterPanel';
+import { SlashCommandMenu } from './SlashCommandMenu';
 import { SourceEditor } from './SourceEditor';
 
 const SYNC_DELAY_MS = 300;
 
-/** Libellés des menus de `@editorjs/table`, livrés en anglais. */
-const TABLE_MESSAGES = {
-  Heading: 'En-tête',
-  'With headings': 'Avec en-tête',
-  'Without headings': 'Sans en-tête',
-  'Add column to left': 'Insérer une colonne à gauche',
-  'Add column to right': 'Insérer une colonne à droite',
-  'Delete column': 'Supprimer la colonne',
-  'Add row above': 'Insérer une ligne au-dessus',
-  'Add row below': 'Insérer une ligne en dessous',
-  'Delete row': 'Supprimer la ligne',
-};
+/** Entrées du menu « / » : elles ne dépendent pas du document ouvert. */
+const BLOCK_COMMANDS = blockCommands(editorTools());
 
 /**
  * Éditeur double mode.
@@ -94,31 +77,17 @@ function WysiwygEditor() {
       holder: container,
       autofocus: false,
       placeholder: 'Écrivez, ou tapez « / » pour insérer un bloc…',
-      tools: {
-        header: {
-          class: Header as never,
-          inlineToolbar: true,
-          config: { levels: [1, 2, 3, 4], defaultLevel: 2 },
-        },
-        list: { class: List as never, inlineToolbar: true },
-        checklist: { class: Checklist as never, inlineToolbar: true },
-        quote: { class: Quote as never, inlineToolbar: true },
-        delimiter: { class: Delimiter as never },
-        image: { class: ImageTool as never, config: imageConfig },
-        marker: { class: Marker as never },
-        inlineCode: { class: InlineCode as never },
-        callout: { class: CalloutTool as never, inlineToolbar: true },
-        table: { class: TableTool as never, inlineToolbar: true },
-        mdx: { class: MdxBlockTool as never },
-      },
-      i18n: { messages: { tools: { table: TABLE_MESSAGES } } },
+      tools: editorTools(imageConfig) as EditorConfig['tools'],
+      i18n: EDITOR_I18N,
       data: toEditorData(initial),
       onChange: () => scheduleSync(),
     });
 
     editorRef.current = editor;
+    const removeShortcuts = installMarkdownShortcuts(holder, () => editorRef.current);
 
     return () => {
+      removeShortcuts();
       if (timerRef.current) window.clearTimeout(timerRef.current);
       void editor.isReady
         .then(() => editor.destroy())
@@ -167,6 +136,7 @@ function WysiwygEditor() {
       {failure && <p className="editor__error">Synchronisation impossible : {failure}</p>}
       <div className="editor__surface" ref={holderRef} />
       <EmojiAutocomplete surfaceRef={holderRef} />
+      <SlashCommandMenu surfaceRef={holderRef} editorRef={editorRef} commands={BLOCK_COMMANDS} />
     </div>
   );
 }
