@@ -4,6 +4,7 @@ import { backlinks, orphanNodes, outgoingLinks } from '../../core/graph/Knowledg
 import type { GraphNode } from '../../core/graph/types';
 import { noteId } from '../../core/workspace/types';
 import { useOpenNote } from '../hooks/useWorkspace';
+import { readBottomPanelCollapsed, rememberBottomPanelCollapsed } from '../panelPreferences';
 import { useDocStore } from '../store/DocStore';
 import { ZoomControl } from './ZoomControl';
 
@@ -18,7 +19,17 @@ type Tab = 'backlinks' | 'orphans' | 'recents';
  */
 export function BottomPanel() {
   const [tab, setTab] = useState<Tab>('backlinks');
-  const [collapsed, setCollapsed] = useState(false);
+  // Replié par défaut, puis comme l'utilisateur l'a laissé (#45).
+  const [collapsed, setCollapsed] = useState(readBottomPanelCollapsed);
+  const setPanelCollapsed = (next: boolean) => {
+    setCollapsed(next);
+    rememberBottomPanelCollapsed(next);
+  };
+  // Un onglet cliqué panneau replié l'ouvre directement.
+  const showTab = (next: Tab) => {
+    setTab(next);
+    if (collapsed) setPanelCollapsed(false);
+  };
 
   const graph = useDocStore((state) => state.graph);
   const recents = useDocStore((state) => state.recents);
@@ -54,21 +65,21 @@ export function BottomPanel() {
           <button
             type="button"
             className={tab === 'backlinks' ? 'is-active' : ''}
-            onClick={() => setTab('backlinks')}
+            onClick={() => showTab('backlinks')}
           >
             Liens ({incoming.length}/{outgoing.length})
           </button>
           <button
             type="button"
             className={tab === 'orphans' ? 'is-active' : ''}
-            onClick={() => setTab('orphans')}
+            onClick={() => showTab('orphans')}
           >
             Orphelines ({orphans.length})
           </button>
           <button
             type="button"
             className={tab === 'recents' ? 'is-active' : ''}
-            onClick={() => setTab('recents')}
+            onClick={() => showTab('recents')}
           >
             Récents
           </button>
@@ -77,7 +88,7 @@ export function BottomPanel() {
         <button
           type="button"
           className="bottom-panel__collapse"
-          onClick={() => setCollapsed((value) => !value)}
+          onClick={() => setPanelCollapsed(!collapsed)}
           aria-label={collapsed ? 'Déplier le panneau' : 'Replier le panneau'}
         >
           {collapsed ? '▲' : '▼'}
