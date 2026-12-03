@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   escapeHeadingIds,
   escapeMarkdownForMdx,
+  styleAttributeToJsx,
   findTaskMarkers,
   isPlainMarkdown,
   rehypeTaskListIndex,
@@ -180,5 +181,24 @@ describe('fichiers .md', () => {
     // Le commentaire reste dans le JavaScript produit, pas dans le rendu.
     const js = await render(escaped);
     expect(js).toContain('children: ["Avant ", " après"]');
+  });
+
+  it('convertit un style HTML en objet JSX (couleur de texte, #56)', async () => {
+    const escaped = escape('Un mot <span style="color: #9ece6a">vert</span>.');
+    expect(escaped).toBe('Un mot <span style={{"color":"#9ece6a"}}>vert</span>.');
+    const js = await render(escaped);
+    expect(js).toContain('"color": "#9ece6a"');
+  });
+});
+
+describe('styleAttributeToJsx', () => {
+  it('convertit les déclarations en propriétés camelCase', () => {
+    expect(styleAttributeToJsx('<span style="color: red; font-size: 12px;">')).toBe(
+      '<span style={{"color":"red","fontSize":"12px"}}>',
+    );
+  });
+
+  it('laisse une balise sans style', () => {
+    expect(styleAttributeToJsx('<span class="x">')).toBe('<span class="x">');
   });
 });

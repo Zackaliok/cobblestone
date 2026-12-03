@@ -12,6 +12,14 @@
  * bloc monospace qu'une conversion destructrice.
  */
 
+import {
+  ESCAPED_COLOR_SPAN,
+  colorSpanMarkdown,
+  normalizeColor,
+  spanColor,
+  startsWithColorSpan,
+  type MarkdownFormat,
+} from './textColor';
 import { buildCodeMask } from './MDXParser';
 
 export type EditorBlock =
@@ -133,7 +141,7 @@ export function mdxToBlocks(content: string): EditorBlock[] {
       continue;
     }
 
-    if (line.startsWith('<')) {
+    if (line.startsWith('<') && !startsWithColorSpan(line)) {
       index = consumeJsx(lines, index, blocks);
       continue;
     }
@@ -367,7 +375,7 @@ function consumeParagraph(lines: string[], start: number, blocks: EditorBlock[])
       THEMATIC_BREAK.test(line) ||
       FENCE_OPEN.test(line) ||
       line.startsWith('>') ||
-      line.startsWith('<') ||
+      (line.startsWith('<') && !startsWithColorSpan(line)) ||
       UNORDERED_ITEM.test(line) ||
       ORDERED_ITEM.test(line)
     ) {
@@ -418,8 +426,13 @@ export function mermaidFenceSource(code: string): string | null {
 // Blocs -> MDX
 // ---------------------------------------------------------------------------
 
-export function blocksToMdx(blocks: EditorBlock[]): string {
+/**
+ * `format` : forme écrite des couleurs de texte, `<span>` JSX en `.mdx`, HTML
+ * en `.md` (voir `textColor.ts`).
+ */
+export function blocksToMdx(blocks: EditorBlock[], format: MarkdownFormat = 'mdx'): string {
   const chunks: string[] = [];
+  const htmlToMarkdown = (html: string) => inlineHtmlToMarkdown(html, format);
 
   for (const block of blocks) {
     switch (block.type) {
@@ -476,7 +489,7 @@ export function blocksToMdx(blocks: EditorBlock[]): string {
         break;
       }
       case 'table':
-        chunks.push(tableToMarkdown(block.data));
+        chunks.push(tableToMarkdown(block.data, format));
         break;
       case 'mdx':
         chunks.push(block.data.code);
@@ -524,8 +537,8 @@ function parseTable(lines: string[]): TableData | null {
   };
 }
 
-function tableToMarkdown(data: TableData): string {
-  const rows = data.content.map((row) => row.map(tableCellToMarkdown));
+function tableToMarkdown(data: TableData, format: MarkdownFormat): string {
+  const rows = data.content.map((row) => row.map((cell) => tableCellToMarkdown(cell, format)));
   const width = Math.max(0, ...rows.map((row) => row.length));
   // Plus aucune cellule : le tableau a été vidé, il ne produit rien.
   if (width === 0) return '';
@@ -535,7 +548,7 @@ function tableToMarkdown(data: TableData): string {
   const body = data.withHeadings ? cells.slice(1) : cells;
   const align = Array.from({ length: width }, (_, column) => data.align?.[column] ?? null);
 
-  const original = indexSourceLines(data.source ?? []);
+  const original = indexSourceLines(data.source ?? [], format);
   const line = (row: string[]): string =>
     original.rows.get(rowKey(row))?.shift() ?? `| ${row.join(' | ')} |`;
 
@@ -552,7 +565,7 @@ function tableToMarkdown(data: TableData): string {
  * s'il n'y avait pas été touché. Une file par contenu : deux lignes identiques
  * sont réutilisées chacune une fois.
  */
-function indexSourceLines(source: string[]): {
+function indexSourceLines(source: string[], format: MarkdownFormat): {
   rows: Map<string, string[]>;
   delimiter: { line: string; align: TableAlign[] } | null;
 } {
@@ -565,7 +578,7 @@ function indexSourceLines(source: string[]): {
   source.forEach((line, position) => {
     if (position === 1) return;
     const cells = padRow(splitTableRow(line), align.length).map((cell) =>
-      tableCellToMarkdown(tableCellToHtml(cell)),
+      tableCellToMarkdown(tableCellToHtml(cell), format),
     );
     const key = rowKey(cells);
     rows.set(key, [...(rows.get(key) ?? []), line]);
@@ -695,8 +708,8 @@ function tableCellToHtml(cell: string): string {
 }
 
 /** Inverse de `tableCellToHtml` : tout ce qui casserait la ligne est échappé. */
-function tableCellToMarkdown(html: string): string {
-  const markdown = htmlToMarkdown(html).trim();
+function tableCellToMarkdown(html: string, format: MarkdownFormat): string {
+  const markdown = htmlToMarkdown(html, format).trim();
   return mapTableText(markdown, (token) => (token === '|' ? '\\|' : token)).replace(/\s*\n\s*/g, '<br />');
 }
 
@@ -720,6 +733,20 @@ export function markdownToHtml(markdown: string): string {
     return `\u0000CODE${codeSpans.length - 1}\u0000`;
   });
 
+  // Couleurs : mises de côté le temps des règles suivantes, qui formatent
+  // leur contenu. De l'intérieur vers l'extérieur pour les imbrications.
+  for (let pass = 0; pass < 8; pass += 1) {
+    const before = text;
+    text = text.replace(
+      ESCAPED_COLOR_SPAN,
+      (match, _quote: string, jsxColor: string | undefined, htmlColor: string | undefined, content: string) => {
+        const color = normalizeColor(jsxColor ?? htmlColor ?? '');
+        return color ? `${COLOR_OPEN}${color}${COLOR_START}${content}${COLOR_CLOSE}` : match;
+      },
+    );
+    if (text === before) break;
+  }
+
   text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
   text = text.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
   text = text.replace(/__([^_]+)__/g, '<b>$1</b>');
@@ -731,10 +758,28 @@ export function markdownToHtml(markdown: string): string {
     return `<code class="inline-code">${codeSpans[Number(position)]}</code>`;
   });
 
+  text = text
+    .replace(COLOR_OPEN_MARKER, '<span style="color: $1">')
+    .replace(COLOR_CLOSE_MARKER, '</span>');
+
   return text.replace(/\n/g, '<br>');
 }
 
-export function htmlToMarkdown(html: string): string {
+/** Marqueurs d'un `<span>` coloré pendant les conversions (caractères absents du texte). */
+const COLOR_OPEN = '\u0001';
+const COLOR_START = '\u0002';
+const COLOR_CLOSE = '\u0003';
+const COLOR_OPEN_MARKER = /\u0001([^\u0002]*)\u0002/g;
+const COLOR_CLOSE_MARKER = /\u0003/g;
+
+/** `<span>` le plus intérieur : son contenu n'en contient pas d'autre. */
+const INNER_SPAN = /<span(\s[^>]*)?>((?:(?!<\/?span[\s>])[\s\S])*?)<\/span>/gi;
+
+export function htmlToMarkdown(html: string, format: MarkdownFormat = 'mdx'): string {
+  return inlineHtmlToMarkdown(html, format);
+}
+
+function inlineHtmlToMarkdown(html: string, format: MarkdownFormat): string {
   let text = html
     .replace(/<br\s*\/?>/gi, '\n')
     // Un code vide (reste d'une ligne coupée au bout d'un code) n'a pas
@@ -757,13 +802,33 @@ export function htmlToMarkdown(html: string): string {
     for (const [pattern, replacement] of rules) {
       text = text.replace(pattern, replacement);
     }
+    // Un `<span>` coloré est gardé (marqué), les autres sont dépliés.
+    text = text.replace(INNER_SPAN, (_match, attributes: string | undefined, content: string) => {
+      const color = attributes ? spanColor(attributes) : null;
+      return color ? `${COLOR_OPEN}${color}${COLOR_START}${content}${COLOR_CLOSE}` : content;
+    });
     if (text === before) break;
   }
 
   // Editor.js ajoute parfois des <span> de mise en forme sans valeur sémantique.
   text = text.replace(/<\/?span[^>]*>/gi, '');
 
-  return unescapeHtml(text);
+  return restoreColorSpans(unescapeHtml(text), format);
+}
+
+/** Réécrit les marqueurs de couleur en `<span>` pour `format`, de l'intérieur vers l'extérieur. */
+function restoreColorSpans(text: string, format: MarkdownFormat): string {
+  const innermost = /\u0001([^\u0002]*)\u0002([^\u0001\u0003]*)\u0003/g;
+  let result = text;
+  for (let pass = 0; pass < 8; pass += 1) {
+    const before = result;
+    result = result.replace(innermost, (_match, color: string, content: string) => {
+      // Un span vide n'a rien à colorer.
+      return content ? colorSpanMarkdown(color, content, format) : '';
+    });
+    if (result === before) break;
+  }
+  return result.replace(/[\u0001-\u0003]/g, '');
 }
 
 function escapeHtml(text: string): string {
