@@ -43,3 +43,24 @@ export function isTextField(target: EventTarget | null): boolean {
   }
   return false;
 }
+
+/**
+ * Annulation tenue par l'application elle-même, pour les modifications que
+ * l'historique natif ignore (blocs insérés par Editor.js lors d'un collage…).
+ * Un gestionnaire rend `true` s'il prend le raccourci à son compte : la
+ * commande native n'est alors pas exécutée.
+ */
+export type UndoHandler = (action: UndoAction) => boolean;
+
+const undoHandlers = new Set<UndoHandler>();
+
+/** Ajoute un gestionnaire ; rend la fonction qui le retire. */
+export function registerUndoHandler(handler: UndoHandler): () => void {
+  undoHandlers.add(handler);
+  return () => undoHandlers.delete(handler);
+}
+
+/** Propose le raccourci aux gestionnaires, du plus récent au plus ancien. */
+export function runUndoHandlers(action: UndoAction): boolean {
+  return [...undoHandlers].reverse().some((handler) => handler(action));
+}
