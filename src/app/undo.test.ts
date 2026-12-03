@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { undoShortcut } from './undo';
+import { registerUndoHandler, runUndoHandlers, undoShortcut } from './undo';
 
 const key = (
   key: string,
@@ -34,5 +34,28 @@ describe('undoShortcut', () => {
     expect(undoShortcut(key('z', { altKey: true }))).toBeNull();
     expect(undoShortcut(key('Y', { shiftKey: true }))).toBeNull();
     expect(undoShortcut(key('s'))).toBeNull();
+  });
+});
+
+describe('runUndoHandlers', () => {
+  it('s’arrête au premier gestionnaire qui prend le raccourci', () => {
+    const calls: string[] = [];
+    const removeA = registerUndoHandler(() => {
+      calls.push('a');
+      return true;
+    });
+    const removeB = registerUndoHandler((action) => {
+      calls.push(`b:${action}`);
+      return action === 'redo';
+    });
+
+    expect(runUndoHandlers('redo')).toBe(true);
+    expect(calls).toEqual(['b:redo']);
+    expect(runUndoHandlers('undo')).toBe(true);
+    expect(calls).toEqual(['b:redo', 'b:undo', 'a']);
+
+    removeA();
+    removeB();
+    expect(runUndoHandlers('undo')).toBe(false);
   });
 });

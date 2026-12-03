@@ -10,6 +10,7 @@ import { parseFrontmatter, serializeDocument } from '../../core/parser/MDXParser
 import { resolveImagePath } from '../../core/filesystem/FileSystem';
 import type { ImageToolConfig } from '../editor/ImageTool';
 import { installMarkdownShortcuts } from '../editor/markdownShortcuts';
+import { installPasteUndo } from '../editor/pasteUndo';
 import { blockCommands, EDITOR_I18N, editorTools } from '../editor/tools';
 import { EmojiAutocomplete } from './EmojiAutocomplete';
 import { useDocStore } from '../store/DocStore';
@@ -85,9 +86,11 @@ function WysiwygEditor() {
 
     editorRef.current = editor;
     const removeShortcuts = installMarkdownShortcuts(holder, () => editorRef.current);
+    const removePasteUndo = installPasteUndo(holder, () => editorRef.current);
 
     return () => {
       removeShortcuts();
+      removePasteUndo();
       if (timerRef.current) window.clearTimeout(timerRef.current);
       void editor.isReady
         .then(() => editor.destroy())
