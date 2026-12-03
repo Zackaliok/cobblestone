@@ -16,6 +16,7 @@ import { useActiveWorkspace, useIsDirty } from './hooks/useWorkspace';
 import { isLinuxDesktop } from './platform';
 import { useDocStore, type EditorView } from './store/DocStore';
 import { restoreZoom, useZoomStore } from './store/ZoomStore';
+import { restoreInlineCodeTheme } from './inlineCodeTheme';
 import { isTextField, undoShortcut } from './undo';
 import { zoomShortcut } from './zoom';
 
@@ -80,6 +81,7 @@ export function App() {
   // arrêtent la propagation des touches, le raccourci doit passer quand même.
   useEffect(() => {
     restoreZoom();
+    restoreInlineCodeTheme();
 
     const onKeyDown = (event: KeyboardEvent) => {
       const action = zoomShortcut(event);

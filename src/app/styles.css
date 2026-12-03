@@ -918,13 +918,20 @@ button {
   color: var(--accent);
 }
 
+/* Couleur du code inline : un thème commun, choisi dans le panneau bas
+   (`inlineCodeTheme.ts`). */
+:root {
+  --inline-code-color: #c3d0e8;
+  --inline-code-bg: var(--bg-inset);
+}
+
 .markdown code {
   padding: 1px 5px;
   border-radius: 3px;
-  background: var(--bg-inset);
+  background: var(--inline-code-bg);
   font-family: var(--mono);
   font-size: 0.9em;
-  color: #c3d0e8;
+  color: var(--inline-code-color);
 }
 
 .markdown pre {
@@ -938,6 +945,8 @@ button {
 .markdown pre code {
   padding: 0;
   background: none;
+  /* Les blocs de code ne suivent pas le thème du code inline. */
+  color: #c3d0e8;
 }
 
 .markdown blockquote {
@@ -1486,6 +1495,65 @@ button {
   opacity: 1;
 }
 
+/* Couleur du code inline : un bouton entre la loupe et le bouton de repli,
+   et sa palette, ouverte vers le haut. */
+.code-theme-control {
+  position: relative;
+  margin-right: 6px;
+}
+
+.code-theme-control__toggle {
+  padding: 2px 6px;
+  border-radius: var(--radius);
+}
+
+.code-theme-control__toggle:hover,
+.code-theme-control__toggle[aria-expanded='true'] {
+  background: var(--bg-inset);
+}
+
+.code-theme-control code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--inline-code-color);
+  background: var(--inline-code-bg);
+}
+
+.code-theme-control__menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.code-theme-control__menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: var(--radius);
+  color: var(--text-dim);
+  font-size: 12px;
+  text-align: left;
+}
+
+.code-theme-control__menu button:hover,
+.code-theme-control__menu button.is-active {
+  background: var(--bg-inset);
+  color: var(--text);
+}
+
 .bottom-panel__body {
   flex: 1 1 auto;
   overflow-y: auto;
@@ -1764,8 +1832,8 @@ button {
 .codex-editor .inline-code,
 .codex-editor .cdx-inline-code {
   margin: 0;
-  background: var(--bg-inset);
-  color: #c3d0e8;
+  background: var(--inline-code-bg);
+  color: var(--inline-code-color);
   padding: 1px 5px;
   border-radius: 3px;
   font-family: var(--mono);
