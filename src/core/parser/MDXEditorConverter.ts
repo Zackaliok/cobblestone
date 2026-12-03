@@ -780,7 +780,11 @@ export function htmlToMarkdown(html: string, format: MarkdownFormat = 'mdx'): st
 }
 
 function inlineHtmlToMarkdown(html: string, format: MarkdownFormat): string {
-  let text = html.replace(/<br\s*\/?>/gi, '\n');
+  let text = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    // Un code vide (reste d'une ligne coupée au bout d'un code) n'a pas
+    // d'équivalent Markdown : il s'écrirait « `` ».
+    .replace(/<code[^>]*><\/code>/gi, '');
 
   // Les balises sont dépliées de l'intérieur vers l'extérieur : on répète tant
   // que le texte change, ce qui gère les imbrications (<b><i>…</i></b>).
