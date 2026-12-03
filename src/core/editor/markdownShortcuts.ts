@@ -73,3 +73,24 @@ export function shortcutOnEnter(line: string): MarkdownShortcut | null {
 
   return null;
 }
+
+/** Span de code inline refermé par le dernier caractère tapé. */
+export interface InlineCodeMatch {
+  /** Position de l'accent grave ouvrant dans le texte analysé. */
+  start: number;
+  /** Contenu du span, sans les accents graves. */
+  code: string;
+}
+
+/**
+ * `` `code` `` vient-il d'être refermé ? `text` est le texte qui précède le
+ * curseur, accent grave fermant compris. Un double accent grave (` `` `) ou
+ * une fence (```` ``` ````) ne compte pas, ni un span vide ou blanc.
+ */
+export function inlineCodeBeforeCaret(text: string): InlineCodeMatch | null {
+  const match = /(^|[^`])`([^`]+)`$/.exec(text.replace(/ /g, ' '));
+  if (!match) return null;
+  const code = match[2]!;
+  if (!code.trim()) return null;
+  return { start: match.index + match[1]!.length, code };
+}

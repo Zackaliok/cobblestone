@@ -290,6 +290,13 @@ describe('inline markdown <-> html', () => {
     expect(htmlToMarkdown('ligne<br>suite')).toBe('ligne\nsuite');
   });
 
+  it('ignore un code inline vide', () => {
+    expect(htmlToMarkdown('<code class="inline-code"></code>')).toBe('');
+    expect(htmlToMarkdown('Renommer <code class="inline-code">testid</code><code class="inline-code"></code>')).toBe(
+      'Renommer `testid`',
+    );
+  });
+
   it('déplie les imbrications', () => {
     expect(htmlToMarkdown('<b><i>les deux</i></b>')).toBe('***les deux***');
   });
