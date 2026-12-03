@@ -228,7 +228,8 @@ export function escapeMarkdownForMdx(source: string, components: Iterable<string
       if (tag && end !== -1) {
         const text = source.slice(index, end + 1);
         const unclosedVoid = !tag[1] && VOID_TAGS.has(name!) && !text.endsWith('/>');
-        result += unclosedVoid ? `${text.slice(0, -1).trimEnd()} />` : text;
+        const jsx = tag[1] ? text : styleAttributeToJsx(text);
+        result += unclosedVoid ? `${jsx.slice(0, -1).trimEnd()} />` : jsx;
         index = end + 1;
         continue;
       }
@@ -239,6 +240,28 @@ export function escapeMarkdownForMdx(source: string, components: Iterable<string
   }
 
   return result;
+}
+
+/**
+ * `style="color: #9ece6a"` est du HTML valide mais du JSX invalide (`style`
+ * y attend un objet) : il devient `style={{"color":"#9ece6a"}}`. Sert surtout
+ * aux couleurs de texte d'un `.md` (voir `textColor.ts`).
+ */
+export function styleAttributeToJsx(tag: string): string {
+  return tag.replace(/(\s)style\s*=\s*(?:"([^"]*)"|'([^']*)')/, (_match, space: string, double?: string, single?: string) => {
+    const style: Record<string, string> = {};
+    for (const declaration of (double ?? single ?? '').split(';')) {
+      const colon = declaration.indexOf(':');
+      if (colon === -1) continue;
+      const property = declaration.slice(0, colon).trim().toLowerCase();
+      const value = declaration.slice(colon + 1).trim();
+      if (!/^(?:--)?[a-z][a-z-]*$/.test(property) || !value) continue;
+      // `font-size` -> `fontSize`, `--var` reste tel quel.
+      const key = property.startsWith('--') ? property : property.replace(/-([a-z])/g, (_dash, letter: string) => letter.toUpperCase());
+      style[key] = value;
+    }
+    return `${space}style={${JSON.stringify(style)}}`;
+  });
 }
 
 /** Position du `>` qui ferme la balise, en sautant chaînes et expressions d'attributs ; -1 si absent. */

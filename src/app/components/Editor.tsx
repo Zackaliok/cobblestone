@@ -7,6 +7,7 @@ import {
   type EditorBlock,
 } from '../../core/parser/MDXEditorConverter';
 import { parseFrontmatter, serializeDocument } from '../../core/parser/MDXParser';
+import { markdownFormat } from '../../core/parser/textColor';
 import { resolveImagePath } from '../../core/filesystem/FileSystem';
 import type { ImageToolConfig } from '../editor/ImageTool';
 import { installMarkdownShortcuts } from '../editor/markdownShortcuts';
@@ -118,7 +119,9 @@ function WysiwygEditor() {
           // Le frontmatter est relu à chaud : le panneau Propriétés peut avoir
           // été modifié pendant la frappe.
           const { frontmatter } = parseFrontmatter(useDocStore.getState().draft);
-          const body = blocksToMdx(output.blocks as unknown as EditorBlock[]);
+          // Les couleurs de texte s'écrivent en JSX dans un `.mdx`, en HTML dans un `.md`.
+          const format = markdownFormat(useDocStore.getState().open?.path);
+          const body = blocksToMdx(output.blocks as unknown as EditorBlock[], format);
           setDraft(serializeDocument(frontmatter, body));
           setFailure(null);
         })

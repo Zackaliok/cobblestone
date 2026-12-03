@@ -12,6 +12,7 @@ import { CalloutTool } from './CalloutTool';
 import { ImageTool, type ImageToolConfig } from './ImageTool';
 import { MdxBlockTool } from './MdxBlockTool';
 import { TableTool } from './TableTool';
+import { TextColorTool } from './TextColorTool';
 
 /** Réglages d'un tool, tels qu'Editor.js les attend dans `tools`. */
 export interface ToolSettings {
@@ -91,6 +92,7 @@ export function editorTools(imageConfig?: ImageToolConfig): Record<string, ToolS
     image: { class: ImageTool, config: imageConfig },
     marker: { class: Marker },
     inlineCode: { class: InlineCode },
+    textColor: { class: TextColorTool },
     callout: { class: CalloutTool, inlineToolbar: true },
     table: { class: TableTool, inlineToolbar: true },
     mdx: { class: MdxBlockTool },
