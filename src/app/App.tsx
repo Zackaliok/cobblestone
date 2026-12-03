@@ -17,7 +17,7 @@ import { isLinuxDesktop } from './platform';
 import { useDocStore, type EditorView } from './store/DocStore';
 import { restoreZoom, useZoomStore } from './store/ZoomStore';
 import { restoreInlineCodeTheme } from './inlineCodeTheme';
-import { isTextField, undoShortcut } from './undo';
+import { isTextField, runUndoHandlers, undoShortcut } from './undo';
 import { zoomShortcut } from './zoom';
 
 // Ces deux vues portent les grosses dépendances — le compilateur MDX pour
@@ -96,15 +96,27 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, []);
 
-  // Annuler / rétablir : WebKitGTK n'associe aucun raccourci à son historique
-  // d'annulation (voir `undo.ts`). En phase de capture, pour la même raison que
-  // le zoom.
+  // Annuler / rétablir : l'application traite d'abord ce que l'historique
+  // natif ignore (collage dans le WYSIWYG) ; sinon, sous Linux, elle relaie le
+  // raccourci à l'historique natif, auquel WebKitGTK n'associe aucun raccourci
+  // (voir `undo.ts`). En phase de capture, pour la même raison que le zoom.
   useEffect(() => {
-    if (!isLinuxDesktop()) return;
+    const relayToNative = isLinuxDesktop();
 
     const onKeyDown = (event: KeyboardEvent) => {
-      const action = undoShortcut(event);
+      // Cmd+Z sous macOS : seule l'annulation propre à l'application est concernée.
+      const action = undoShortcut({
+        ctrlKey: event.ctrlKey || event.metaKey,
+        altKey: event.altKey,
+        shiftKey: event.shiftKey,
+        key: event.key,
+      });
       if (!action || event.isComposing || !isTextField(event.target)) return;
+      if (runUndoHandlers(action)) {
+        event.preventDefault();
+        return;
+      }
+      if (!relayToNative || !event.ctrlKey) return;
       event.preventDefault();
       document.execCommand(action);
     };
