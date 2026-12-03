@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkboxBeforeSpace, shortcutBeforeSpace, shortcutOnEnter } from './markdownShortcuts';
+import {
+  checkboxBeforeSpace,
+  inlineCodeBeforeCaret,
+  shortcutBeforeSpace,
+  shortcutOnEnter,
+} from './markdownShortcuts';
 
 describe('shortcutBeforeSpace', () => {
   it('fait des titres avec `#` à `####`', () => {
@@ -73,5 +78,30 @@ describe('shortcutOnEnter', () => {
     expect(shortcutOnEnter('```ts const a = 1')).toBeNull();
     expect(shortcutOnEnter('```a`b')).toBeNull();
     expect(shortcutOnEnter('## Titre')).toBeNull();
+  });
+});
+
+describe('inlineCodeBeforeCaret', () => {
+  it('reconnaît un span refermé par le dernier accent grave', () => {
+    expect(inlineCodeBeforeCaret('`code`')).toEqual({ start: 0, code: 'code' });
+    expect(inlineCodeBeforeCaret('Renommer `testid`')).toEqual({ start: 9, code: 'testid' });
+    expect(inlineCodeBeforeCaret('a `b c`')).toEqual({ start: 2, code: 'b c' });
+  });
+
+  it('ne prend que le dernier span', () => {
+    expect(inlineCodeBeforeCaret('`a` puis `b`')).toEqual({ start: 9, code: 'b' });
+  });
+
+  it('ignore un span vide, blanc ou non refermé', () => {
+    expect(inlineCodeBeforeCaret('``')).toBeNull();
+    expect(inlineCodeBeforeCaret('` `')).toBeNull();
+    expect(inlineCodeBeforeCaret('`code')).toBeNull();
+    expect(inlineCodeBeforeCaret('`code` ')).toBeNull();
+  });
+
+  it('ignore les doubles accents graves et les fences', () => {
+    expect(inlineCodeBeforeCaret('```')).toBeNull();
+    expect(inlineCodeBeforeCaret('``a`')).toBeNull();
+    expect(inlineCodeBeforeCaret('```ts`')).toBeNull();
   });
 });

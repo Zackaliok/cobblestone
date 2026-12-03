@@ -9,6 +9,7 @@ import {
 import { parseFrontmatter, serializeDocument } from '../../core/parser/MDXParser';
 import { resolveImagePath } from '../../core/filesystem/FileSystem';
 import type { ImageToolConfig } from '../editor/ImageTool';
+import { installInlineShortcuts } from '../editor/inlineShortcuts';
 import { installMarkdownShortcuts } from '../editor/markdownShortcuts';
 import { blockCommands, EDITOR_I18N, editorTools } from '../editor/tools';
 import { EmojiAutocomplete } from './EmojiAutocomplete';
@@ -85,9 +86,11 @@ function WysiwygEditor() {
 
     editorRef.current = editor;
     const removeShortcuts = installMarkdownShortcuts(holder, () => editorRef.current);
+    const removeInlineShortcuts = installInlineShortcuts(holder);
 
     return () => {
       removeShortcuts();
+      removeInlineShortcuts();
       if (timerRef.current) window.clearTimeout(timerRef.current);
       void editor.isReady
         .then(() => editor.destroy())
