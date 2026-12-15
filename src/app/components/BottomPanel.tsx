@@ -6,6 +6,7 @@ import { noteId } from '../../core/workspace/types';
 import { useOpenNote } from '../hooks/useWorkspace';
 import { readBottomPanelCollapsed, rememberBottomPanelCollapsed } from '../panelPreferences';
 import { useDocStore } from '../store/DocStore';
+import { AutoSaveControl } from './AutoSaveControl';
 import { InlineCodeThemeControl } from './InlineCodeThemeControl';
 import { ZoomControl } from './ZoomControl';
 
@@ -87,6 +88,7 @@ export function BottomPanel() {
         </div>
         <ZoomControl />
         <InlineCodeThemeControl />
+        <AutoSaveControl />
         <button
           type="button"
           className="bottom-panel__collapse"

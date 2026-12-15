@@ -20,6 +20,7 @@ import type {
   WorkspaceDescriptor,
 } from '../../core/workspace/types';
 import { noteId } from '../../core/workspace/types';
+import { isAutoSaveEnabled } from '../autoSavePreference';
 import { DEMO_ALPHA_NOTES, DEMO_NOTES, loadDemoAlphaImages } from '../demo';
 import {
   loadRecovery,
@@ -102,7 +103,8 @@ interface DocState {
   restoreRecovery(): Promise<void>;
   dismissRecovery(): void;
   setDraft(draft: string): void;
-  save(): Promise<void>;
+  /** `quiet` : pas de message « enregistré » (sauvegarde automatique). Les erreurs s'affichent toujours. */
+  save(options?: { quiet?: boolean }): Promise<void>;
   /** Compare le document ouvert au disque et recharge ou signale un conflit. */
   checkExternalChanges(): Promise<void>;
   resolveConflict(choice: 'disk' | 'mine'): void;
@@ -363,7 +365,7 @@ export const useDocStore = create<DocState>()((set, get) => ({
     set({ draft });
   },
 
-  async save() {
+  async save(options = {}) {
     const { open, revision } = get();
     if (!open) return;
 
@@ -391,7 +393,9 @@ export const useDocStore = create<DocState>()((set, get) => ({
         return {
           persisted: draft,
           notesByWorkspace: { ...state.notesByWorkspace, [open.workspaceId]: updated },
-          status: { text: `${open.path} enregistré`, tone: 'info' as const },
+          ...(options.quiet
+            ? {}
+            : { status: { text: `${open.path} enregistré`, tone: 'info' as const } }),
         };
       });
 
@@ -559,6 +563,15 @@ type GetState = () => DocState;
 async function confirmLeave(get: GetState): Promise<boolean> {
   const { open, draft, persisted } = get();
   if (!open || draft === persisted) return true;
+
+  // Sauvegarde automatique activée : on enregistre sans demander, comme VS Code.
+  // Si l'écriture échoue (erreur, conflit), on retombe sur la question.
+  if (isAutoSaveEnabled()) {
+    await get().save({ quiet: true });
+    const after = get();
+    if (after.open !== open) return false;
+    if (after.draft === after.persisted) return true;
+  }
 
   const choice = await askToLeave(open.path);
   if (choice === 'cancel') return false;
