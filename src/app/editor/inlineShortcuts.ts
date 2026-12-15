@@ -1,5 +1,5 @@
 import { inlineCodeBeforeCaret } from '../../core/editor/markdownShortcuts';
-import { textAfterCaret } from './caretBlock';
+import { editableZone, textAfterCaret } from './caretBlock';
 
 /** Classe posée par `@editorjs/inline-code` : c'est elle que le convertisseur relit. */
 const INLINE_CODE_CLASS = 'inline-code';
@@ -64,7 +64,7 @@ function caretInText(surface: HTMLElement): { text: Text; offset: number; input:
   if (!selection || selection.rangeCount === 0 || !selection.isCollapsed) return null;
   const caret = textPosition(selection.anchorNode, selection.anchorOffset);
   if (!caret || !surface.contains(caret.text)) return null;
-  const input = caret.text.parentElement?.closest<HTMLElement>('[contenteditable="true"]');
+  const input = editableZone(caret.text.parentElement);
   if (!input) return null;
   return { ...caret, input };
 }
