@@ -20,7 +20,6 @@ import type {
   WorkspaceDescriptor,
 } from '../../core/workspace/types';
 import { noteId } from '../../core/workspace/types';
-import { isAutoSaveEnabled } from '../autoSavePreference';
 import { DEMO_ALPHA_NOTES, DEMO_NOTES, loadDemoAlphaImages } from '../demo';
 import {
   loadRecovery,
@@ -31,6 +30,7 @@ import {
 } from '../persistence';
 import { isDesktop } from '../platform';
 import { askToLeave } from '../unsavedChanges';
+import { isAutoSaveEnabled } from '../autoSavePreference';
 
 export type EditorView = 'wysiwyg' | 'source' | 'preview' | 'graph' | 'history';
 export type Scope = 'workspace' | 'global';

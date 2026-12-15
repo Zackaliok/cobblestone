@@ -6,9 +6,9 @@ import { noteId } from '../../core/workspace/types';
 import { useOpenNote } from '../hooks/useWorkspace';
 import { readBottomPanelCollapsed, rememberBottomPanelCollapsed } from '../panelPreferences';
 import { useDocStore } from '../store/DocStore';
-import { AutoSaveControl } from './AutoSaveControl';
 import { InlineCodeThemeControl } from './InlineCodeThemeControl';
 import { ZoomControl } from './ZoomControl';
+import { AutoSaveControl } from './AutoSaveControl';
 
 type Tab = 'backlinks' | 'orphans' | 'recents';
 
