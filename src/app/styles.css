@@ -583,7 +583,7 @@ button {
 /* --- éditeur ------------------------------------------------------------- */
 
 .editor {
-  max-width: 820px;
+  max-width: var(--content-max-width, 820px);
   margin: 0 auto;
   padding: 20px 28px 80px;
 }
@@ -826,6 +826,9 @@ button {
 .source-editor__input {
   flex: 1 1 auto;
   width: 100%;
+  /* Même colonne que le WYSIWYG et l'aperçu (#62). */
+  max-width: var(--content-max-width, 820px);
+  margin: 0 auto;
   padding: 20px 28px;
   background: var(--bg);
   border: none;
@@ -874,7 +877,7 @@ button {
 /* --- aperçu -------------------------------------------------------------- */
 
 .preview {
-  max-width: 820px;
+  max-width: var(--content-max-width, 820px);
   margin: 0 auto;
   padding: 20px 28px 80px;
 }
@@ -1493,6 +1496,38 @@ button {
 
 .zoom-control .zoom-control__level:disabled {
   opacity: 1;
+}
+
+/* Largeur du contenu : S / M / L, juste après la loupe (#62). */
+.width-control {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 6px;
+  color: var(--text-faint);
+}
+
+.width-control__icon {
+  margin-right: 4px;
+}
+
+.width-control button {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: var(--radius);
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.width-control button:hover {
+  background: var(--bg-inset);
+  color: var(--text);
+}
+
+.width-control button.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 /* Couleur du code inline : un bouton entre la loupe et le bouton de repli,
