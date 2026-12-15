@@ -3,6 +3,7 @@ import type { MenuConfig } from '@editorjs/editorjs/types/tools';
 import Table from '@editorjs/table';
 
 import type { TableAlign, TableData } from '../../core/parser/MDXEditorConverter';
+import { sanitizeAnchor } from './WikiLinkTool';
 
 type MenuItems = Extract<MenuConfig, unknown[]>;
 
@@ -89,7 +90,7 @@ export class TableTool implements BlockTool {
         b: true,
         i: true,
         mark: true,
-        a: { href: true },
+        a: sanitizeAnchor,
         code: { class: true },
       },
       // Markdown brut : le nettoyage HTML le corromprait (`&`, `<Badge />`…).

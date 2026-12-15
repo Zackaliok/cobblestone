@@ -4,10 +4,11 @@ import { useDocStore } from './store/DocStore';
 /**
  * Sauvegarde de secours du brouillon en cours.
  *
- * L'enregistrement reste manuel (Ctrl+S) : on ne réécrit jamais le fichier du
- * workspace dans le dos de l'utilisateur. En revanche, tant que le brouillon
- * diffère du disque, on en garde une copie à part, pour qu'un crash ne coûte
- * plus les modifications en cours.
+ * Par défaut, l'enregistrement reste manuel (Ctrl+S) : le fichier du workspace
+ * n'est réécrit que si l'utilisateur a activé la sauvegarde automatique
+ * (`autoSave.ts`). Dans tous les cas, tant que le brouillon diffère du disque,
+ * on en garde une copie à part, pour qu'un crash ne coûte plus les
+ * modifications en cours.
  */
 
 /**

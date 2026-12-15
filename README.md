@@ -29,6 +29,7 @@ développé pour l'instant.
 | Émojis : menu au `:` dans les deux éditeurs (récents + recherche), `:rocket:` rendu dans l'aperçu | ✅ |
 | Diagrammes Mermaid (blocs ```` ```mermaid ````) dans l'aperçu et le WYSIWYG (bascule aperçu / code) | ✅ |
 | Images `.png` / `.jpg` / `.jpeg` : arborescence, visionneuse, WYSIWYG et aperçu | ✅ |
+| PDF en lecture seule : arborescence, défilement continu, navigation au clavier (← → / Page ↑ ↓ / Début / Fin), zoom, texte sélectionnable | ✅ |
 | Graphe de connaissances (workspace / global), liens cassés, orphelines | ✅ |
 | Recherche full-text insensible aux accents | ✅ |
 | Historique Git local, en lecture seule | ✅ |

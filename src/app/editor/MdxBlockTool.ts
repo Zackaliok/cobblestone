@@ -1,6 +1,14 @@
-import type { BlockTool, BlockToolConstructorOptions } from '@editorjs/editorjs';
+import type { BlockAPI, BlockTool, BlockToolConstructorOptions } from '@editorjs/editorjs';
 
+import {
+  fenceLanguage,
+  parseCodeFence,
+  serializeCodeFence,
+  withFenceLanguage,
+  type CodeFence,
+} from '../../core/parser/codeFence';
 import { mermaidFenceSource } from '../../core/parser/MDXEditorConverter';
+import { CODE_LANGUAGES, highlightCodeInto } from '../codeHighlight';
 import { errorMessage, renderMermaid } from '../mermaid';
 
 const svg = (path: string): string =>
@@ -23,10 +31,18 @@ const ICON_DIAGRAM = svg('<rect x="1.5" y="1.5" width="5" height="4" rx="1"/><re
  *
  * Un bloc qui ne contient qu'un diagramme ```` ```mermaid ```` s'affiche rendu,
  * avec une bascule aperçu / code en haut à droite. Sa donnée reste le code.
+ *
+ * Un bloc qui ne contient qu'un bloc de code s'édite sans ses fences : le
+ * code seul, coloré en direct, et un sélecteur de langage en haut à droite
+ * (#64). Sa donnée reste le MDX de la fence, reconstruit à l'enregistrement.
  */
 export class MdxBlockTool implements BlockTool {
   private data: { code: string };
   private readOnly: boolean;
+  private block: BlockAPI | undefined;
+  /** Bloc de code édité sans ses fences, `null` en MDX brut ou en diagramme. */
+  private fence: CodeFence | null = null;
+  private highlight: HTMLElement | null = null;
   private wrapper: HTMLElement | null = null;
   private textarea: HTMLTextAreaElement | null = null;
   private preview: HTMLElement | null = null;
@@ -40,9 +56,10 @@ export class MdxBlockTool implements BlockTool {
   /** Ignore les rendus périmés quand le code change pendant le calcul. */
   private generation = 0;
 
-  constructor({ data, readOnly }: BlockToolConstructorOptions<{ code: string }>) {
+  constructor({ data, readOnly, block }: BlockToolConstructorOptions<{ code: string }>) {
     this.data = { code: data?.code ?? '' };
     this.readOnly = readOnly ?? false;
+    this.block = block;
   }
 
   /**
@@ -80,6 +97,11 @@ export class MdxBlockTool implements BlockTool {
   }
 
   render(): HTMLElement {
+    if (mermaidFenceSource(this.data.code) === null) {
+      this.fence = parseCodeFence(this.data.code);
+      if (this.fence) return this.renderCodeFence(this.fence);
+    }
+
     const wrapper = document.createElement('div');
     wrapper.className = 'mdx-block';
     // Seule la saisie dans la zone de texte change la donnée du bloc, et
@@ -126,6 +148,9 @@ export class MdxBlockTool implements BlockTool {
   }
 
   save(): { code: string } {
+    if (this.fence) {
+      return { code: serializeCodeFence({ ...this.fence, code: this.textarea?.value ?? this.fence.code }) };
+    }
     return { code: this.textarea?.value ?? this.data.code };
   }
 
@@ -135,6 +160,88 @@ export class MdxBlockTool implements BlockTool {
 
   destroy(): void {
     this.generation += 1;
+  }
+
+  /**
+   * Bloc de code sans ses fences. La zone de texte, au texte transparent, est
+   * posée sur le code coloré : on tape dans l'une, on lit l'autre.
+   */
+  private renderCodeFence(fence: CodeFence): HTMLElement {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'mdx-block mdx-block--code';
+    // Voir `render` : la coloration n'est que de l'affichage. Le changement de
+    // langage, lui, est signalé à Editor.js par `dispatchChange`.
+    wrapper.dataset.mutationFree = 'true';
+
+    const editor = document.createElement('div');
+    editor.className = 'mdx-block__code';
+
+    const highlight = document.createElement('pre');
+    highlight.className = 'mdx-block__highlight';
+    highlight.setAttribute('aria-hidden', 'true');
+
+    const textarea = document.createElement('textarea');
+    textarea.className = 'mdx-block__input';
+    textarea.value = fence.code;
+    textarea.spellcheck = false;
+    textarea.readOnly = this.readOnly;
+    textarea.rows = Math.max(1, fence.code.split('\n').length);
+    textarea.setAttribute('aria-label', 'Code');
+
+    textarea.addEventListener('input', () => {
+      this.fitTextarea();
+      this.renderHighlight();
+    });
+    textarea.addEventListener('keydown', (event) => event.stopPropagation());
+
+    editor.append(highlight, textarea);
+    wrapper.append(this.renderLanguageSelect(fence), editor);
+    this.wrapper = wrapper;
+    this.textarea = textarea;
+    this.highlight = highlight;
+    this.view = 'code';
+    wrapper.dataset.view = 'code';
+
+    this.renderHighlight();
+    requestAnimationFrame(() => this.fitTextarea());
+    return wrapper;
+  }
+
+  /** Sélecteur du langage de la fence, en haut à droite du bloc. */
+  private renderLanguageSelect(fence: CodeFence): HTMLElement {
+    const select = document.createElement('select');
+    select.className = 'mdx-block__language';
+    select.setAttribute('aria-label', 'Langage du bloc de code');
+    select.disabled = this.readOnly;
+
+    const current = fenceLanguage(fence.info);
+    const options = [...CODE_LANGUAGES];
+    // Un langage hors liste (`mdx`, `dockerfile`…) reste proposé tel qu'écrit.
+    if (!options.some(({ id }) => id === current)) options.splice(1, 0, { id: current, label: current });
+    for (const { id, label } of options) {
+      const option = document.createElement('option');
+      option.value = id;
+      option.textContent = label;
+      option.selected = id === current;
+      select.append(option);
+    }
+
+    select.addEventListener('change', () => {
+      if (!this.fence) return;
+      this.fence = { ...this.fence, info: withFenceLanguage(this.fence.info, select.value) };
+      this.renderHighlight();
+      this.block?.dispatchChange();
+    });
+    // Les flèches et Entrée doivent garder leur sens dans la liste.
+    select.addEventListener('keydown', (event) => event.stopPropagation());
+    return select;
+  }
+
+  private renderHighlight(): void {
+    if (!this.highlight || !this.fence || !this.textarea) return;
+    // Le saut de ligne final garde au code coloré la hauteur de la zone de
+    // texte quand celle-ci se termine par une ligne vide.
+    highlightCodeInto(this.highlight, `${this.textarea.value}\n`, fenceLanguage(this.fence.info));
   }
 
   /** Bascule flottante « Aperçu / Code », visible sur les seuls diagrammes. */

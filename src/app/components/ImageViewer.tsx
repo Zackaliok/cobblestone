@@ -10,14 +10,14 @@ import { useDocStore } from '../store/DocStore';
  * taille réelle et inversement.
  */
 export function ImageViewer() {
-  const openImage = useDocStore((state) => state.openImage);
-  const closeImage = useDocStore((state) => state.closeImage);
-  const image = useWorkspaceImage(openImage?.workspaceId ?? null, openImage?.path ?? null);
+  const viewedFile = useDocStore((state) => state.viewedFile);
+  const closeViewedFile = useDocStore((state) => state.closeViewedFile);
+  const image = useWorkspaceImage(viewedFile?.workspaceId ?? null, viewedFile?.path ?? null);
 
   const [actualSize, setActualSize] = useState(false);
   const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
 
-  if (!openImage) return null;
+  if (!viewedFile) return null;
 
   return (
     <div className="image-viewer">
@@ -29,7 +29,7 @@ export function ImageViewer() {
         {image.status === 'ready' && (
           <img
             src={image.image.url}
-            alt={basename(openImage.path)}
+            alt={basename(viewedFile.path)}
             onLoad={(event) =>
               setDimensions({
                 width: event.currentTarget.naturalWidth,
@@ -47,8 +47,8 @@ export function ImageViewer() {
       </div>
 
       <footer className="image-viewer__status">
-        <span className="image-viewer__path" title={openImage.path}>
-          {openImage.path}
+        <span className="image-viewer__path" title={viewedFile.path}>
+          {viewedFile.path}
         </span>
         {dimensions && (
           <span>
@@ -59,7 +59,7 @@ export function ImageViewer() {
         <button type="button" className="image-viewer__toggle" onClick={() => setActualSize((v) => !v)}>
           {actualSize ? 'Ajuster' : 'Taille réelle'}
         </button>
-        <button type="button" className="image-viewer__toggle" onClick={closeImage}>
+        <button type="button" className="image-viewer__toggle" onClick={closeViewedFile}>
           Fermer
         </button>
       </footer>
@@ -67,7 +67,7 @@ export function ImageViewer() {
   );
 }
 
-function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
   return `${(bytes / 1024 / 1024).toFixed(1)} Mo`;

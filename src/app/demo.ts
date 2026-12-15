@@ -192,8 +192,12 @@ Voir [[architecture]] pour le découpage des modules.
  * Images du workspace « Projet Alpha ». Chargées à part : ce sont des octets,
  * pas du texte, et Vite les sert comme des fichiers.
  */
-export async function loadDemoAlphaImages(): Promise<Record<string, Uint8Array>> {
-  const { default: logoUrl } = await import('../../src-tauri/icons/128x128.png');
-  const response = await fetch(logoUrl);
-  return { 'images/logo.png': new Uint8Array(await response.arrayBuffer()) };
+export async function loadDemoAlphaFiles(): Promise<Record<string, Uint8Array>> {
+  const [{ default: logoUrl }, { default: specsUrl }] = await Promise.all([
+    import('../../src-tauri/icons/128x128.png'),
+    import('./demo-specs.pdf?url'),
+  ]);
+  const read = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
+  const [logo, specs] = await Promise.all([read(logoUrl), read(specsUrl)]);
+  return { 'images/logo.png': logo, 'docs/specs-client.pdf': specs };
 }

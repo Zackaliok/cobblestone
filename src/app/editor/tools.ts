@@ -1,4 +1,3 @@
-import Checklist from '@editorjs/checklist';
 import Delimiter from '@editorjs/delimiter';
 import type { ToolboxConfig, ToolboxConfigEntry } from '@editorjs/editorjs';
 import Header from '@editorjs/header';
@@ -9,10 +8,12 @@ import Quote from '@editorjs/quote';
 
 import type { SearchableCommand } from '../../core/editor/slashCommands';
 import { CalloutTool } from './CalloutTool';
+import { ChecklistTool } from './ChecklistTool';
 import { ImageTool, type ImageToolConfig } from './ImageTool';
 import { MdxBlockTool } from './MdxBlockTool';
 import { TableTool } from './TableTool';
 import { TextColorTool } from './TextColorTool';
+import { WikiLinkTool } from './WikiLinkTool';
 
 /** Réglages d'un tool, tels qu'Editor.js les attend dans `tools`. */
 export interface ToolSettings {
@@ -86,13 +87,15 @@ export function editorTools(imageConfig?: ImageToolConfig): Record<string, ToolS
         { title: 'Liste numérotée', icon: ICON_ORDERED_LIST, data: { style: 'ordered' } },
       ],
     },
-    checklist: { class: Checklist, inlineToolbar: true, toolbox: { title: 'Liste de tâches' } },
+    checklist: { class: ChecklistTool, inlineToolbar: true, toolbox: { title: 'Liste de tâches' } },
     quote: { class: Quote, inlineToolbar: true, toolbox: { title: 'Citation' } },
     delimiter: { class: Delimiter, toolbox: { title: 'Séparateur' } },
     image: { class: ImageTool, config: imageConfig },
     marker: { class: Marker },
     inlineCode: { class: InlineCode },
     textColor: { class: TextColorTool },
+    // Après le lien natif d'Editor.js : ses règles de nettoyage de `<a>` remplacent les siennes.
+    wikiLink: { class: WikiLinkTool },
     callout: { class: CalloutTool, inlineToolbar: true },
     table: { class: TableTool, inlineToolbar: true },
     mdx: { class: MdxBlockTool },

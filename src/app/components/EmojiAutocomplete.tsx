@@ -4,7 +4,7 @@ import { activeEmojiQuery, type EmojiEntry } from '../../core/emoji/emoji';
 import { rememberEmoji, useEmojiSuggestions } from '../emoji';
 import { EmojiMenu } from './EmojiMenu';
 
-interface CaretContext {
+export interface CaretContext {
   query: string;
   /** Position du `:` déclencheur, à l'écran, pour placer le menu à côté. */
   left: number;
@@ -118,7 +118,7 @@ const MENU_WIDTH = 320;
 const MENU_HEIGHT = 220;
 
 /** Sous le `:`, ou au-dessus s'il n'y a pas la place ; jamais hors de la fenêtre à droite. */
-function menuPosition({ left, top, bottom }: CaretContext): CSSProperties {
+export function menuPosition({ left, top, bottom }: CaretContext): CSSProperties {
   const below = bottom + 4 + MENU_HEIGHT <= window.innerHeight;
   return {
     position: 'fixed',

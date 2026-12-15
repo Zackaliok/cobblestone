@@ -227,6 +227,58 @@ button {
   font-weight: 700;
 }
 
+.workspace-tab__rename {
+  padding: 4px 2px;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1;
+  /* Visible au survol seulement : l'onglet reste sobre au repos (#63). */
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.workspace-tab:hover .workspace-tab__rename,
+.workspace-tab__rename:focus-visible {
+  opacity: 1;
+}
+
+.workspace-tab__rename:hover {
+  color: var(--accent);
+}
+
+.workspace-tab__rename-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 8px;
+}
+
+.workspace-tab__input {
+  padding: 2px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg-inset);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.workspace-tab__input:focus {
+  border-color: var(--accent);
+}
+
+.workspace-tab__input.is-invalid {
+  border-color: var(--danger);
+}
+
+/* En ligne, pas en bulle : la barre d'onglets défile et rognerait une bulle. */
+.workspace-tab__error {
+  color: var(--danger);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .workspace-tab__close {
   padding: 4px 10px 4px 4px;
   color: var(--text-faint);
@@ -583,7 +635,7 @@ button {
 /* --- éditeur ------------------------------------------------------------- */
 
 .editor {
-  max-width: 820px;
+  max-width: var(--content-max-width, 820px);
   margin: 0 auto;
   padding: 20px 28px 80px;
 }
@@ -724,11 +776,123 @@ button {
   pointer-events: none;
 }
 
+/* Bloc de code : sans fences, langage en tête, code coloré sous une zone de
+   texte transparente qui reçoit la frappe (#64). */
+.mdx-block--code {
+  display: flex;
+  flex-direction: column;
+}
+
+.mdx-block__language {
+  align-self: flex-end;
+  margin: 6px 6px 0;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-faint);
+  font-size: 11px;
+  cursor: pointer;
+  outline: none;
+}
+
+.mdx-block__language:hover,
+.mdx-block__language:focus-visible {
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.mdx-block__language option {
+  background: var(--bg-inset);
+  color: var(--text);
+}
+
+.mdx-block__language:disabled {
+  cursor: default;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.mdx-block__code {
+  position: relative;
+}
+
+/* Le code coloré et la zone de texte doivent se superposer au caractère près. */
+.mdx-block__highlight,
+.mdx-block--code .mdx-block__input {
+  margin: 0;
+  padding: 4px 12px 10px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.55;
+  letter-spacing: normal;
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.mdx-block__highlight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: #b6c2d9;
+  pointer-events: none;
+}
+
+.mdx-block--code .mdx-block__input {
+  position: relative;
+  color: transparent;
+  caret-color: var(--text);
+}
+
+.mdx-block--code .mdx-block__input::selection {
+  background: rgba(122, 162, 247, 0.3);
+}
+
 /* Menu d'émojis (WYSIWYG : positionné au curseur ; source : sous la zone) */
 .emoji-menu {
   z-index: 20;
   min-width: 220px;
   max-width: 320px;
+}
+
+/* Pages proposées après `[[` dans le WYSIWYG */
+.wiki-link-menu {
+  z-index: 20;
+  min-width: 220px;
+  max-width: 320px;
+}
+
+.wiki-link-menu__empty {
+  padding: 6px 10px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+/* Wiki-links du WYSIWYG : une pastille par lien, cliquable, que l'on supprime d'un bloc */
+.editor__surface .wiki-link {
+  display: inline-block;
+  margin: 0 1px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  text-decoration: none;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: all;
+}
+
+.editor__surface .wiki-link::before {
+  content: '↗ ';
+  opacity: 0.6;
+  font-size: 0.85em;
+}
+
+.editor__surface .wiki-link:hover {
+  text-decoration: underline;
 }
 
 .emoji-menu .suggestions__item {
@@ -826,6 +990,9 @@ button {
 .source-editor__input {
   flex: 1 1 auto;
   width: 100%;
+  /* Même colonne que le WYSIWYG et l'aperçu (#62). */
+  max-width: var(--content-max-width, 820px);
+  margin: 0 auto;
   padding: 20px 28px;
   background: var(--bg);
   border: none;
@@ -874,7 +1041,7 @@ button {
 /* --- aperçu -------------------------------------------------------------- */
 
 .preview {
-  max-width: 820px;
+  max-width: var(--content-max-width, 820px);
   margin: 0 auto;
   padding: 20px 28px 80px;
 }
@@ -1078,63 +1245,64 @@ button {
   margin: 0.6em 0;
 }
 
-/* Coloration syntaxique (rehype-highlight / highlight.js), accordée au thème */
-.markdown .hljs-comment,
-.markdown .hljs-quote {
+/* Coloration syntaxique (highlight.js), accordée au thème : aperçu (rehype-highlight)
+   et blocs de code du WYSIWYG (voir codeHighlight.ts) */
+:is(.markdown, .mdx-block__highlight) .hljs-comment,
+:is(.markdown, .mdx-block__highlight) .hljs-quote {
   color: var(--text-faint);
   font-style: italic;
 }
 
-.markdown .hljs-keyword,
-.markdown .hljs-selector-tag,
-.markdown .hljs-built_in,
-.markdown .hljs-doctag {
+:is(.markdown, .mdx-block__highlight) .hljs-keyword,
+:is(.markdown, .mdx-block__highlight) .hljs-selector-tag,
+:is(.markdown, .mdx-block__highlight) .hljs-built_in,
+:is(.markdown, .mdx-block__highlight) .hljs-doctag {
   color: #bb9af7;
 }
 
-.markdown .hljs-string,
-.markdown .hljs-regexp,
-.markdown .hljs-addition,
-.markdown .hljs-attribute {
+:is(.markdown, .mdx-block__highlight) .hljs-string,
+:is(.markdown, .mdx-block__highlight) .hljs-regexp,
+:is(.markdown, .mdx-block__highlight) .hljs-addition,
+:is(.markdown, .mdx-block__highlight) .hljs-attribute {
   color: #9ece6a;
 }
 
-.markdown .hljs-number,
-.markdown .hljs-literal,
-.markdown .hljs-symbol,
-.markdown .hljs-bullet {
+:is(.markdown, .mdx-block__highlight) .hljs-number,
+:is(.markdown, .mdx-block__highlight) .hljs-literal,
+:is(.markdown, .mdx-block__highlight) .hljs-symbol,
+:is(.markdown, .mdx-block__highlight) .hljs-bullet {
   color: #ff9e64;
 }
 
-.markdown .hljs-title,
-.markdown .hljs-section,
-.markdown .hljs-function {
+:is(.markdown, .mdx-block__highlight) .hljs-title,
+:is(.markdown, .mdx-block__highlight) .hljs-section,
+:is(.markdown, .mdx-block__highlight) .hljs-function {
   color: #7aa2f7;
 }
 
-.markdown .hljs-type,
-.markdown .hljs-class,
-.markdown .hljs-attr,
-.markdown .hljs-variable,
-.markdown .hljs-template-variable {
+:is(.markdown, .mdx-block__highlight) .hljs-type,
+:is(.markdown, .mdx-block__highlight) .hljs-class,
+:is(.markdown, .mdx-block__highlight) .hljs-attr,
+:is(.markdown, .mdx-block__highlight) .hljs-variable,
+:is(.markdown, .mdx-block__highlight) .hljs-template-variable {
   color: #7dcfff;
 }
 
-.markdown .hljs-tag,
-.markdown .hljs-name,
-.markdown .hljs-meta {
+:is(.markdown, .mdx-block__highlight) .hljs-tag,
+:is(.markdown, .mdx-block__highlight) .hljs-name,
+:is(.markdown, .mdx-block__highlight) .hljs-meta {
   color: #f7768e;
 }
 
-.markdown .hljs-deletion {
+:is(.markdown, .mdx-block__highlight) .hljs-deletion {
   color: var(--danger);
 }
 
-.markdown .hljs-emphasis {
+:is(.markdown, .mdx-block__highlight) .hljs-emphasis {
   font-style: italic;
 }
 
-.markdown .hljs-strong {
+:is(.markdown, .mdx-block__highlight) .hljs-strong {
   font-weight: 700;
 }
 
@@ -1495,6 +1663,38 @@ button {
   opacity: 1;
 }
 
+/* Largeur du contenu : S / M / L, juste après la loupe (#62). */
+.width-control {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 6px;
+  color: var(--text-faint);
+}
+
+.width-control__icon {
+  margin-right: 4px;
+}
+
+.width-control button {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: var(--radius);
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.width-control button:hover {
+  background: var(--bg-inset);
+  color: var(--text);
+}
+
+.width-control button.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 /* Couleur du code inline : un bouton entre la loupe et le bouton de repli,
    et sa palette, ouverte vers le haut. */
 .code-theme-control {
@@ -1550,6 +1750,69 @@ button {
 
 .code-theme-control__menu button:hover,
 .code-theme-control__menu button.is-active {
+  background: var(--bg-inset);
+  color: var(--text);
+}
+
+/* Sauvegarde automatique (#29) : un bouton à côté de la couleur du code
+   inline, et son menu, ouvert vers le haut. */
+.autosave-control {
+  position: relative;
+  margin-right: 6px;
+}
+
+.autosave-control__toggle {
+  padding: 2px 6px;
+  border-radius: var(--radius);
+  color: var(--text-dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.autosave-control__toggle.is-enabled {
+  color: var(--text);
+}
+
+.autosave-control__toggle:hover,
+.autosave-control__toggle[aria-expanded='true'] {
+  background: var(--bg-inset);
+}
+
+.autosave-control__menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.autosave-control__menu button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 5px 8px;
+  border-radius: var(--radius);
+  color: var(--text-dim);
+  font-size: 12px;
+  text-align: left;
+}
+
+.autosave-control__menu small {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.autosave-control__menu button:hover,
+.autosave-control__menu button.is-active {
   background: var(--bg-inset);
   color: var(--text);
 }
@@ -1804,19 +2067,59 @@ button {
   color: var(--text-faint);
 }
 
-/* Liste de tâches : le tool injecte un thème clair, qualifié ici pour l'emporter. */
-.codex-editor .cdx-checklist__item-checkbox-check {
-  border-color: var(--border-strong);
-  background: var(--bg-inset);
+/* Liste de tâches (ChecklistTool) : une seule zone éditable, un `<div>` par
+   élément ; la case est dessinée en `::before` dans la marge de gauche. */
+.cdx-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  outline: none;
 }
 
-.codex-editor .cdx-checklist__item--checked .cdx-checklist__item-checkbox-check {
+.cdx-checklist__item {
+  position: relative;
+  min-height: 1.57em;
+  padding-left: 30px;
+  line-height: 1.57em;
+}
+
+.cdx-checklist__item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(0.785em - 10px);
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--bg-inset);
+  cursor: pointer;
+}
+
+.cdx-checklist__item--checked::before {
   border-color: var(--accent);
   background: var(--accent);
 }
 
-.codex-editor .cdx-checklist__item--checked .cdx-checklist__item-text {
-  color: var(--text-dim);
+/* La coche, tracée par deux bords d'un rectangle tourné. */
+.cdx-checklist__item--checked::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: calc(0.785em - 6px);
+  width: 5px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+/* Estompé par l'opacité et non par la couleur : Chrome, en fusionnant deux
+   éléments de couleurs différentes, figerait la couleur dans un <span>. */
+.cdx-checklist__item--checked {
+  opacity: 0.6;
 }
 
 .cdx-marker,

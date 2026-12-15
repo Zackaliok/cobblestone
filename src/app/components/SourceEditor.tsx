@@ -6,6 +6,7 @@ import { useAllNotes } from '../hooks/useWorkspace';
 import { useDocStore } from '../store/DocStore';
 import { EmptyState } from './Editor';
 import { EmojiMenu } from './EmojiMenu';
+import { wikiLinkQuery } from '../../core/editor/wikiLinks';
 
 const MAX_SUGGESTIONS = 8;
 
@@ -207,12 +208,5 @@ export function SourceEditor() {
  */
 export function activeLinkQuery(text: string, caret: number): string | null {
   if (caret < 0) return null;
-
-  const opening = text.lastIndexOf('[[', caret);
-  if (opening === -1) return null;
-
-  const between = text.slice(opening + 2, caret);
-  if (between.includes(']]') || between.includes('\n')) return null;
-
-  return between;
+  return wikiLinkQuery(text.slice(0, caret));
 }

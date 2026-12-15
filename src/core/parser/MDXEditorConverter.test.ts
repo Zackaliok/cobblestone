@@ -6,6 +6,7 @@ import {
   markdownToHtml,
   mdxToBlocks,
   mermaidFenceSource,
+  wikiLinkHtml,
   type EditorBlock,
   type TableData,
 } from './MDXEditorConverter';
@@ -188,7 +189,7 @@ describe('tableaux', () => {
 
   it('ne coupe pas une cellule au pipe d’un wiki-link', () => {
     expect(table('| [[page|libellé]] | b |\n|---|---|').content).toEqual([
-      ['[[page|libellé]]', 'b'],
+      [wikiLinkHtml('page|libellé'), 'b'],
     ]);
   });
 
@@ -299,6 +300,60 @@ describe('inline markdown <-> html', () => {
 
   it('déplie les imbrications', () => {
     expect(htmlToMarkdown('<b><i>les deux</i></b>')).toBe('***les deux***');
+  });
+});
+
+describe('wiki-links dans le WYSIWYG', () => {
+  it('affiche une pastille avec le libellé, ou la cible à défaut', () => {
+    expect(markdownToHtml('[[dossier/page|Ma page]]')).toBe(
+      '<a class="wiki-link" data-wiki="dossier/page|Ma page" contenteditable="false">Ma page</a>',
+    );
+    expect(markdownToHtml('[[Projet:archi]]')).toBe(
+      '<a class="wiki-link" data-wiki="Projet:archi" contenteditable="false">Projet:archi</a>',
+    );
+  });
+
+  it('laisse les wiki-links du code tels quels', () => {
+    expect(markdownToHtml('`[[page]]`')).toBe('<code class="inline-code">[[page]]</code>');
+  });
+
+  it('ne lit pas de mise en forme dans la cible', () => {
+    const html = markdownToHtml('[[mon_dossier/ma_page]] et [[a**b**c]]');
+    expect(html).not.toContain('<i>');
+    expect(html).not.toContain('<b>');
+    expect(htmlToMarkdown(html)).toBe('[[mon_dossier/ma_page]] et [[a**b**c]]');
+  });
+
+  it('échappe les caractères spéciaux', () => {
+    const html = markdownToHtml('[[a & b|"<x>"]]');
+    expect(html).toBe(
+      '<a class="wiki-link" data-wiki="a &amp; b|&quot;&lt;x&gt;&quot;" contenteditable="false">"&lt;x&gt;"</a>',
+    );
+    expect(htmlToMarkdown(html)).toBe('[[a & b|"<x>"]]');
+  });
+
+  it('relit les pastilles telles que le navigateur les sérialise', () => {
+    // Ordre des attributs libre, espace insécable ajoutée derrière le lien.
+    expect(
+      htmlToMarkdown(
+        'Voir <a contenteditable="false" class="wiki-link" data-wiki="a|A">A</a>&nbsp;<a class="wiki-link" data-wiki="b" contenteditable="false">b</a>&nbsp;',
+      ),
+    ).toBe('Voir [[a|A]] [[b]] ');
+  });
+
+  it('garde les liens ordinaires', () => {
+    expect(htmlToMarkdown(markdownToHtml('[doc](https://x.org) et [[page]]'))).toBe(
+      '[doc](https://x.org) et [[page]]',
+    );
+  });
+
+  it.each([
+    ['plusieurs liens sur une ligne', '[[a]] [[b|B]] [[Projet:c]]'],
+    ['liste de liens', '- [[a]]\n- [[b|libellé]]'],
+    ['titre', '## Voir [[page]]'],
+    ['cellule de tableau', '| [[page|libellé]] | b |\n|---|---|\n| 1 | 2 |'],
+  ])('préserve %s', (_label, source) => {
+    expect(roundTrip(source)).toBe(source);
   });
 });
 

@@ -86,7 +86,8 @@ function replaceBlock(editor: EditorJS, index: number, shortcut: MarkdownShortcu
   const block = editor.blocks.insert(tool, data, undefined, index, true, true);
   focusInsertedBlock(editor, block, index);
 
-  // Dans un bloc de code, le curseur va sur la ligne vide entre les fences.
+  // Dans un bloc de code, le curseur va sur la ligne vide entre les fences —
+  // un bloc de code s'édite sans ses fences, le curseur est alors déjà au début.
   if (shortcut.type === 'code') {
     const textarea = block.holder.querySelector('textarea');
     const line = textarea?.value.indexOf('\n') ?? -1;

@@ -733,6 +733,14 @@ export function markdownToHtml(markdown: string): string {
     return `\u0000CODE${codeSpans.length - 1}\u0000`;
   });
 
+  // Wiki-links : affichés en pastilles non éditables, mis de côté pour que
+  // leur cible (`mon_dossier/page`) ne soit pas lue comme de l'italique.
+  const wikiLinks: string[] = [];
+  text = text.replace(/\[\[([^\][\n]+)\]\]/g, (_match, raw: string) => {
+    wikiLinks.push(wikiLinkHtml(unescapeHtml(raw)));
+    return `\u0000WIKI${wikiLinks.length - 1}\u0000`;
+  });
+
   // Couleurs : mises de côté le temps des règles suivantes, qui formatent
   // leur contenu. De l'intérieur vers l'extérieur pour les imbrications.
   for (let pass = 0; pass < 8; pass += 1) {
@@ -758,11 +766,31 @@ export function markdownToHtml(markdown: string): string {
     return `<code class="inline-code">${codeSpans[Number(position)]}</code>`;
   });
 
+  text = text.replace(/\u0000WIKI(\d+)\u0000/g, (_match, position: string) => wikiLinks[Number(position)]!);
+
   text = text
     .replace(COLOR_OPEN_MARKER, '<span style="color: $1">')
     .replace(COLOR_CLOSE_MARKER, '</span>');
 
   return text.replace(/\n/g, '<br>');
+}
+
+/** Classe des pastilles de wiki-link du WYSIWYG (la même que dans l'aperçu). */
+export const WIKI_LINK_CLASS = 'wiki-link';
+
+/**
+ * Pastille d'un wiki-link dans le WYSIWYG, pour `raw`, le contenu des doubles
+ * crochets (`cible` ou `cible|libellé`). Elle affiche le libellé, ou la cible
+ * à défaut, et n'est pas éditable : on la supprime ou on la remplace d'un
+ * bloc, comme dans Notion. `data-wiki` porte le lien tel qu'il est écrit, pour
+ * que le round-trip ne change rien au fichier.
+ */
+export function wikiLinkHtml(raw: string): string {
+  const pipe = raw.indexOf('|');
+  const target = (pipe === -1 ? raw : raw.slice(0, pipe)).trim();
+  const label = (pipe === -1 ? '' : raw.slice(pipe + 1).trim()) || target;
+  const attribute = escapeHtml(raw).replace(/"/g, '&quot;');
+  return `<a class="${WIKI_LINK_CLASS}" data-wiki="${attribute}" contenteditable="false">${escapeHtml(label)}</a>`;
 }
 
 /** Marqueurs d'un `<span>` coloré pendant les conversions (caractères absents du texte). */
@@ -789,6 +817,8 @@ function inlineHtmlToMarkdown(html: string, format: MarkdownFormat): string {
   // Les balises sont dépliées de l'intérieur vers l'extérieur : on répète tant
   // que le texte change, ce qui gère les imbrications (<b><i>…</i></b>).
   const rules: Array<[RegExp, string]> = [
+    // Le libellé affiché est ignoré : `data-wiki` garde le lien tel qu'il est écrit.
+    [/<a\b[^>]*?\bdata-wiki="([^"]*)"[^>]*>[\s\S]*?<\/a>/gi, '[[$1]]'],
     [/<code[^>]*>([\s\S]*?)<\/code>/gi, '`$1`'],
     [/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, '[$2]($1)'],
     [/<(?:b|strong)[^>]*>([\s\S]*?)<\/(?:b|strong)>/gi, '**$1**'],

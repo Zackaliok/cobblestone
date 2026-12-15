@@ -10,6 +10,7 @@ export { MemoryFileSystem } from './filesystem/MemoryFileSystem';
 export * from './parser/types';
 export * from './parser/MDXParser';
 export * from './parser/MDXEditorConverter';
+export * from './parser/codeFence';
 
 export * from './graph/types';
 export * from './graph/KnowledgeGraph';

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { FileSystem } from '../../core/filesystem/FileSystem';
-import { isImageFile, pathToSlug } from '../../core/filesystem/FileSystem';
+import { isViewableFile, pathToSlug } from '../../core/filesystem/FileSystem';
 import { MemoryFileSystem } from '../../core/filesystem/MemoryFileSystem';
 import { buildGraph } from '../../core/graph/KnowledgeGraph';
 import type { Graph } from '../../core/graph/types';
@@ -10,6 +10,7 @@ import { reconcileWithDisk } from '../../core/workspace/externalChanges';
 import {
   WorkspaceManager,
   uniqueWorkspaceName,
+  validateWorkspaceName,
   workspaceNameFromPath,
 } from '../../core/workspace/WorkspaceManager';
 import type {
@@ -20,7 +21,7 @@ import type {
   WorkspaceDescriptor,
 } from '../../core/workspace/types';
 import { noteId } from '../../core/workspace/types';
-import { DEMO_ALPHA_NOTES, DEMO_NOTES, loadDemoAlphaImages } from '../demo';
+import { DEMO_ALPHA_NOTES, DEMO_NOTES, loadDemoAlphaFiles } from '../demo';
 import {
   loadRecovery,
   loadSession,
@@ -30,6 +31,7 @@ import {
 } from '../persistence';
 import { isDesktop } from '../platform';
 import { askToLeave } from '../unsavedChanges';
+import { isAutoSaveEnabled } from '../autoSavePreference';
 
 export type EditorView = 'wysiwyg' | 'source' | 'preview' | 'graph' | 'history';
 export type Scope = 'workspace' | 'global';
@@ -76,10 +78,10 @@ interface DocState {
   /** Documents ouverts récemment, le plus récent en tête. */
   recents: OpenDocument[];
   /**
-   * Image affichée seule, à la place de la vue courante. Le document ouvert et
+   * Image ou PDF affiché seul, à la place de la vue courante. Le document ouvert et
    * son brouillon restent intacts derrière : revenir à une vue les retrouve.
    */
-  openImage: OpenDocument | null;
+  viewedFile: OpenDocument | null;
 
   view: EditorView;
   graphScope: Scope;
@@ -93,16 +95,22 @@ interface DocState {
   addLocalWorkspace(): Promise<void>;
   removeWorkspace(workspaceId: string): Promise<void>;
   setActiveWorkspace(workspaceId: string): void;
+  /**
+   * Renomme le workspace (#63) — vide pour revenir au nom du dossier.
+   * Renvoie le message d'erreur si le nom est refusé, `null` sinon.
+   */
+  renameWorkspace(workspaceId: string, name: string): string | null;
   refreshWorkspace(workspaceId: string): Promise<void>;
 
   openNote(workspaceId: string, path: string): Promise<void>;
   followLink(link: WikiLink, fromWorkspaceId: string): Promise<void>;
-  openImageFile(workspaceId: string, path: string): void;
-  closeImage(): void;
+  viewFile(workspaceId: string, path: string): void;
+  closeViewedFile(): void;
   restoreRecovery(): Promise<void>;
   dismissRecovery(): void;
   setDraft(draft: string): void;
-  save(): Promise<void>;
+  /** `quiet` : pas de message « enregistré » (sauvegarde automatique). Les erreurs s'affichent toujours. */
+  save(options?: { quiet?: boolean }): Promise<void>;
   /** Compare le document ouvert au disque et recharge ou signale un conflit. */
   checkExternalChanges(): Promise<void>;
   resolveConflict(choice: 'disk' | 'mine'): void;
@@ -141,7 +149,7 @@ export const useDocStore = create<DocState>()((set, get) => ({
   revision: 0,
   conflict: null,
   recents: [],
-  openImage: null,
+  viewedFile: null,
 
   view: 'wysiwyg',
   graphScope: 'workspace',
@@ -238,7 +246,7 @@ export const useDocStore = create<DocState>()((set, get) => ({
     watchers.delete(workspaceId);
     manager.detach(workspaceId);
 
-    if (get().openImage?.workspaceId === workspaceId) set({ openImage: null });
+    if (get().viewedFile?.workspaceId === workspaceId) set({ viewedFile: null });
 
     const workspaces = get().workspaces.filter((workspace) => workspace.id !== workspaceId);
     const { [workspaceId]: _tree, ...trees } = get().trees;
@@ -265,6 +273,22 @@ export const useDocStore = create<DocState>()((set, get) => ({
   setActiveWorkspace(workspaceId) {
     set({ activeWorkspaceId: workspaceId });
     void persist(get);
+  },
+
+  renameWorkspace(workspaceId, input) {
+    const result = validateWorkspaceName(input, workspaceId, get().workspaces);
+    if (!result.ok) return result.error;
+
+    set((state) => ({
+      workspaces: state.workspaces.map((workspace) =>
+        workspace.id === workspaceId ? { ...workspace, name: result.name } : workspace,
+      ),
+    }));
+    // Le nom est le préfixe des liens cross-workspace : les liens écrits avec
+    // l'ancien nom ne sont plus résolus, ceux avec le nouveau le deviennent.
+    reindex(set, get);
+    void persist(get);
+    return null;
   },
 
   refreshWorkspace(workspaceId) {
@@ -297,7 +321,7 @@ export const useDocStore = create<DocState>()((set, get) => ({
     if (open?.workspaceId === workspaceId && open.path === path) {
       // Déjà ouvert : relire le disque écraserait le brouillon en cours. Les
       // modifications faites ailleurs passent par `checkExternalChanges`.
-      set({ openImage: null, activeWorkspaceId: workspaceId });
+      set({ viewedFile: null, activeWorkspaceId: workspaceId });
       return;
     }
 
@@ -333,12 +357,12 @@ export const useDocStore = create<DocState>()((set, get) => ({
     if (target) await get().openNote(target.workspaceId, target.path);
   },
 
-  openImageFile(workspaceId, path) {
-    set({ openImage: { workspaceId, path }, activeWorkspaceId: workspaceId, status: null });
+  viewFile(workspaceId, path) {
+    set({ viewedFile: { workspaceId, path }, activeWorkspaceId: workspaceId, status: null });
   },
 
-  closeImage() {
-    set({ openImage: null });
+  closeViewedFile() {
+    set({ viewedFile: null });
   },
 
   async restoreRecovery() {
@@ -363,7 +387,7 @@ export const useDocStore = create<DocState>()((set, get) => ({
     set({ draft });
   },
 
-  async save() {
+  async save(options = {}) {
     const { open, revision } = get();
     if (!open) return;
 
@@ -391,7 +415,9 @@ export const useDocStore = create<DocState>()((set, get) => ({
         return {
           persisted: draft,
           notesByWorkspace: { ...state.notesByWorkspace, [open.workspaceId]: updated },
-          status: { text: `${open.path} enregistré`, tone: 'info' as const },
+          ...(options.quiet
+            ? {}
+            : { status: { text: `${open.path} enregistré`, tone: 'info' as const } }),
         };
       });
 
@@ -477,12 +503,12 @@ export const useDocStore = create<DocState>()((set, get) => ({
   async deleteNote(workspaceId, path) {
     try {
       await manager.deleteNote(workspaceId, path);
-      const { open, openImage } = get();
+      const { open, viewedFile } = get();
       if (open?.workspaceId === workspaceId && open.path === path) {
         set({ open: null, draft: '', persisted: '', conflict: null });
       }
-      if (openImage?.workspaceId === workspaceId && openImage.path === path) {
-        set({ openImage: null });
+      if (viewedFile?.workspaceId === workspaceId && viewedFile.path === path) {
+        set({ viewedFile: null });
       }
       await get().refreshWorkspace(workspaceId);
       set({ status: { text: `${path} supprimé`, tone: 'info' } });
@@ -496,7 +522,7 @@ export const useDocStore = create<DocState>()((set, get) => ({
       const target = await manager.renameNote(workspaceId, from, to);
       await get().refreshWorkspace(workspaceId);
 
-      const { open, openImage } = get();
+      const { open, viewedFile } = get();
       if (open?.workspaceId === workspaceId && open.path === from) {
         // Le contenu n'a pas bougé, seul le chemin change : on garde le
         // brouillon tel quel plutôt que de le relire depuis le disque.
@@ -508,16 +534,16 @@ export const useDocStore = create<DocState>()((set, get) => ({
           ),
         }));
       }
-      if (openImage?.workspaceId === workspaceId && openImage.path === from) {
-        set({ openImage: { workspaceId, path: target } });
+      if (viewedFile?.workspaceId === workspaceId && viewedFile.path === from) {
+        set({ viewedFile: { workspaceId, path: target } });
       }
 
       // Les liens vers l'ancien nom ne sont pas réécrits : les wiki-links
       // apparaîtront comme cassés dans le graphe, ce qui les rend repérables.
       set({
         status: {
-          text: isImageFile(from)
-            ? `Renommé en ${target}. Les notes qui affichent « ${from} » ne la trouveront plus.`
+          text: isViewableFile(from)
+            ? `Renommé en ${target}. Les notes qui pointent vers « ${from} » ne le trouveront plus.`
             : `Renommé en ${target}. Les liens vers « ${pathToSlug(from)} » sont maintenant cassés.`,
           tone: 'info',
         },
@@ -528,7 +554,7 @@ export const useDocStore = create<DocState>()((set, get) => ({
   },
 
   setView(view) {
-    set({ view, openImage: null });
+    set({ view, viewedFile: null });
   },
   setGraphScope(graphScope) {
     set({ graphScope });
@@ -560,6 +586,15 @@ async function confirmLeave(get: GetState): Promise<boolean> {
   const { open, draft, persisted } = get();
   if (!open || draft === persisted) return true;
 
+  // Sauvegarde automatique activée : on enregistre sans demander, comme VS Code.
+  // Si l'écriture échoue (erreur, conflit), on retombe sur la question.
+  if (isAutoSaveEnabled()) {
+    await get().save({ quiet: true });
+    const after = get();
+    if (after.open !== open) return false;
+    if (after.draft === after.persisted) return true;
+  }
+
   const choice = await askToLeave(open.path);
   if (choice === 'cancel') return false;
   if (choice === 'discard') return true;
@@ -577,7 +612,7 @@ async function loadNote(set: SetState, workspaceId: string, path: string): Promi
 
     set((state) => ({
       open: entry,
-      openImage: null,
+      viewedFile: null,
       draft: raw,
       persisted: raw,
       conflict: null,
@@ -676,10 +711,10 @@ async function loadDemoWorkspaces(set: SetState, get: GetState): Promise<void> {
   };
 
   manager.attach(notes.id, new MemoryFileSystem(notes.location, DEMO_NOTES));
-  const alphaImages = await loadDemoAlphaImages().catch(() => ({}));
+  const alphaFiles = await loadDemoAlphaFiles().catch(() => ({}));
   manager.attach(
     alpha.id,
-    new MemoryFileSystem(alpha.location, { ...DEMO_ALPHA_NOTES, ...alphaImages }),
+    new MemoryFileSystem(alpha.location, { ...DEMO_ALPHA_NOTES, ...alphaFiles }),
   );
 
   set({
