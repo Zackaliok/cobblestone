@@ -776,6 +776,80 @@ button {
   pointer-events: none;
 }
 
+/* Bloc de code : sans fences, langage en tête, code coloré sous une zone de
+   texte transparente qui reçoit la frappe (#64). */
+.mdx-block--code {
+  display: flex;
+  flex-direction: column;
+}
+
+.mdx-block__language {
+  align-self: flex-end;
+  margin: 6px 6px 0;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-faint);
+  font-size: 11px;
+  cursor: pointer;
+  outline: none;
+}
+
+.mdx-block__language:hover,
+.mdx-block__language:focus-visible {
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.mdx-block__language option {
+  background: var(--bg-inset);
+  color: var(--text);
+}
+
+.mdx-block__language:disabled {
+  cursor: default;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.mdx-block__code {
+  position: relative;
+}
+
+/* Le code coloré et la zone de texte doivent se superposer au caractère près. */
+.mdx-block__highlight,
+.mdx-block--code .mdx-block__input {
+  margin: 0;
+  padding: 4px 12px 10px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.55;
+  letter-spacing: normal;
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.mdx-block__highlight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: #b6c2d9;
+  pointer-events: none;
+}
+
+.mdx-block--code .mdx-block__input {
+  position: relative;
+  color: transparent;
+  caret-color: var(--text);
+}
+
+.mdx-block--code .mdx-block__input::selection {
+  background: rgba(122, 162, 247, 0.3);
+}
+
 /* Menu d'émojis (WYSIWYG : positionné au curseur ; source : sous la zone) */
 .emoji-menu {
   z-index: 20;
@@ -1171,63 +1245,64 @@ button {
   margin: 0.6em 0;
 }
 
-/* Coloration syntaxique (rehype-highlight / highlight.js), accordée au thème */
-.markdown .hljs-comment,
-.markdown .hljs-quote {
+/* Coloration syntaxique (highlight.js), accordée au thème : aperçu (rehype-highlight)
+   et blocs de code du WYSIWYG (voir codeHighlight.ts) */
+:is(.markdown, .mdx-block__highlight) .hljs-comment,
+:is(.markdown, .mdx-block__highlight) .hljs-quote {
   color: var(--text-faint);
   font-style: italic;
 }
 
-.markdown .hljs-keyword,
-.markdown .hljs-selector-tag,
-.markdown .hljs-built_in,
-.markdown .hljs-doctag {
+:is(.markdown, .mdx-block__highlight) .hljs-keyword,
+:is(.markdown, .mdx-block__highlight) .hljs-selector-tag,
+:is(.markdown, .mdx-block__highlight) .hljs-built_in,
+:is(.markdown, .mdx-block__highlight) .hljs-doctag {
   color: #bb9af7;
 }
 
-.markdown .hljs-string,
-.markdown .hljs-regexp,
-.markdown .hljs-addition,
-.markdown .hljs-attribute {
+:is(.markdown, .mdx-block__highlight) .hljs-string,
+:is(.markdown, .mdx-block__highlight) .hljs-regexp,
+:is(.markdown, .mdx-block__highlight) .hljs-addition,
+:is(.markdown, .mdx-block__highlight) .hljs-attribute {
   color: #9ece6a;
 }
 
-.markdown .hljs-number,
-.markdown .hljs-literal,
-.markdown .hljs-symbol,
-.markdown .hljs-bullet {
+:is(.markdown, .mdx-block__highlight) .hljs-number,
+:is(.markdown, .mdx-block__highlight) .hljs-literal,
+:is(.markdown, .mdx-block__highlight) .hljs-symbol,
+:is(.markdown, .mdx-block__highlight) .hljs-bullet {
   color: #ff9e64;
 }
 
-.markdown .hljs-title,
-.markdown .hljs-section,
-.markdown .hljs-function {
+:is(.markdown, .mdx-block__highlight) .hljs-title,
+:is(.markdown, .mdx-block__highlight) .hljs-section,
+:is(.markdown, .mdx-block__highlight) .hljs-function {
   color: #7aa2f7;
 }
 
-.markdown .hljs-type,
-.markdown .hljs-class,
-.markdown .hljs-attr,
-.markdown .hljs-variable,
-.markdown .hljs-template-variable {
+:is(.markdown, .mdx-block__highlight) .hljs-type,
+:is(.markdown, .mdx-block__highlight) .hljs-class,
+:is(.markdown, .mdx-block__highlight) .hljs-attr,
+:is(.markdown, .mdx-block__highlight) .hljs-variable,
+:is(.markdown, .mdx-block__highlight) .hljs-template-variable {
   color: #7dcfff;
 }
 
-.markdown .hljs-tag,
-.markdown .hljs-name,
-.markdown .hljs-meta {
+:is(.markdown, .mdx-block__highlight) .hljs-tag,
+:is(.markdown, .mdx-block__highlight) .hljs-name,
+:is(.markdown, .mdx-block__highlight) .hljs-meta {
   color: #f7768e;
 }
 
-.markdown .hljs-deletion {
+:is(.markdown, .mdx-block__highlight) .hljs-deletion {
   color: var(--danger);
 }
 
-.markdown .hljs-emphasis {
+:is(.markdown, .mdx-block__highlight) .hljs-emphasis {
   font-style: italic;
 }
 
-.markdown .hljs-strong {
+:is(.markdown, .mdx-block__highlight) .hljs-strong {
   font-weight: 700;
 }
 
