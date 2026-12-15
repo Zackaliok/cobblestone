@@ -17,14 +17,6 @@ export interface WorkspaceDescriptor {
   type: WorkspaceType;
   /** Chemin absolu pour un workspace `local`, URL de base pour un workspace `server`. */
   location: string;
-  /**
-   * Nom choisi par l'utilisateur, affiché à la place de `name` (#63).
-   *
-   * Purement virtuel : le dossier n'est pas renommé. Il est aussi accepté comme
-   * préfixe des liens cross-workspace, en plus de `name`, qui reste valide pour
-   * que les liens déjà écrits ne cassent pas.
-   */
-  alias?: string;
   /** Teinte de l'onglet, purement cosmétique. */
   color?: string;
 }

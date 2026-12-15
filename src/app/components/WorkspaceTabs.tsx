@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-import { MAX_WORKSPACE_ALIAS_LENGTH, workspaceDisplayName } from '../../core/workspace/alias';
+import { MAX_WORKSPACE_NAME_LENGTH, workspaceNameFromPath } from '../../core/workspace/WorkspaceManager';
 import type { Workspace } from '../../core/workspace/types';
 import { useDocStore } from '../store/DocStore';
 
@@ -46,7 +46,7 @@ interface WorkspaceTabProps {
 function WorkspaceTab({ workspace, active, editing, onEdit }: WorkspaceTabProps) {
   const setActive = useDocStore((state) => state.setActiveWorkspace);
   const remove = useDocStore((state) => state.removeWorkspace);
-  const displayName = workspaceDisplayName(workspace);
+  const displayName = workspace.name;
   const tooltip = workspace.error ?? workspace.location;
 
   return (
@@ -61,7 +61,7 @@ function WorkspaceTab({ workspace, active, editing, onEdit }: WorkspaceTabProps)
         .join(' ')}
     >
       {editing ? (
-        <AliasInput workspace={workspace} onDone={() => onEdit(false)} />
+        <NameInput workspace={workspace} onDone={() => onEdit(false)} />
       ) : (
         <>
           <button
@@ -69,7 +69,7 @@ function WorkspaceTab({ workspace, active, editing, onEdit }: WorkspaceTabProps)
             className="workspace-tab__label"
             onClick={() => setActive(workspace.id)}
             onDoubleClick={() => onEdit(true)}
-            title={workspace.alias ? `${workspace.name} — ${tooltip}` : tooltip}
+            title={tooltip}
           >
             {displayName}
             {workspace.status === 'unavailable' && (
@@ -103,13 +103,13 @@ function WorkspaceTab({ workspace, active, editing, onEdit }: WorkspaceTabProps)
 }
 
 /**
- * Saisie de l'alias, à la place du nom (#63). Entrée valide, Échap annule ;
+ * Saisie du nouveau nom, à la place du nom (#63). Entrée valide, Échap annule ;
  * un champ vidé rend au workspace le nom de son dossier.
  */
-function AliasInput({ workspace, onDone }: { workspace: Workspace; onDone(): void }) {
-  const setAlias = useDocStore((state) => state.setWorkspaceAlias);
+function NameInput({ workspace, onDone }: { workspace: Workspace; onDone(): void }) {
+  const rename = useDocStore((state) => state.renameWorkspace);
   const setStatus = useDocStore((state) => state.setStatus);
-  const [value, setValue] = useState(workspaceDisplayName(workspace));
+  const [value, setValue] = useState(workspace.name);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   /** Posé dès que la saisie est tranchée : le `blur` du démontage ne doit rien refaire. */
@@ -126,7 +126,7 @@ function AliasInput({ workspace, onDone }: { workspace: Workspace; onDone(): voi
   };
 
   const commit = () => {
-    const failure = setAlias(workspace.id, value);
+    const failure = rename(workspace.id, value);
     if (failure) setError(failure);
     else close();
   };
@@ -142,14 +142,14 @@ function AliasInput({ workspace, onDone }: { workspace: Workspace; onDone(): voi
   };
 
   return (
-    <span className="workspace-tab__alias">
+    <span className="workspace-tab__rename-form">
       <input
         ref={inputRef}
         className={['workspace-tab__input', error ? 'is-invalid' : ''].filter(Boolean).join(' ')}
         value={value}
-        maxLength={MAX_WORKSPACE_ALIAS_LENGTH}
+        maxLength={MAX_WORKSPACE_NAME_LENGTH}
         size={Math.max(8, value.length + 1)}
-        placeholder={workspace.name}
+        placeholder={workspaceNameFromPath(workspace.location)}
         aria-label={`Nouveau nom pour ${workspace.name}`}
         aria-invalid={error ? true : undefined}
         title={error ?? 'Entrée pour valider, Échap pour annuler. Vide : nom du dossier.'}
@@ -162,8 +162,8 @@ function AliasInput({ workspace, onDone }: { workspace: Workspace; onDone(): voi
         // en le signalant, plutôt que de garder un champ en erreur hors du focus.
         onBlur={() => {
           if (closed.current) return;
-          const failure = setAlias(workspace.id, value);
-          if (failure) setStatus({ text: `Alias refusé : ${failure}`, tone: 'error' });
+          const failure = rename(workspace.id, value);
+          if (failure) setStatus({ text: `Nom refusé : ${failure}`, tone: 'error' });
           close();
         }}
       />

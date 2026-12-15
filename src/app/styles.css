@@ -246,7 +246,7 @@ button {
   color: var(--accent);
 }
 
-.workspace-tab__alias {
+.workspace-tab__rename-form {
   display: inline-flex;
   align-items: center;
   gap: 8px;

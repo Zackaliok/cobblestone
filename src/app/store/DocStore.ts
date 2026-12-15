@@ -6,11 +6,11 @@ import { MemoryFileSystem } from '../../core/filesystem/MemoryFileSystem';
 import { buildGraph } from '../../core/graph/KnowledgeGraph';
 import type { Graph } from '../../core/graph/types';
 import { resolveWikiLink } from '../../core/parser/MDXParser';
-import { validateWorkspaceAlias } from '../../core/workspace/alias';
 import { reconcileWithDisk } from '../../core/workspace/externalChanges';
 import {
   WorkspaceManager,
   uniqueWorkspaceName,
+  validateWorkspaceName,
   workspaceNameFromPath,
 } from '../../core/workspace/WorkspaceManager';
 import type {
@@ -95,10 +95,10 @@ interface DocState {
   removeWorkspace(workspaceId: string): Promise<void>;
   setActiveWorkspace(workspaceId: string): void;
   /**
-   * Applique un alias au workspace — vide pour revenir au nom du dossier.
-   * Renvoie le message d'erreur si l'alias est refusé, `null` sinon.
+   * Renomme le workspace (#63) — vide pour revenir au nom du dossier.
+   * Renvoie le message d'erreur si le nom est refusé, `null` sinon.
    */
-  setWorkspaceAlias(workspaceId: string, alias: string): string | null;
+  renameWorkspace(workspaceId: string, name: string): string | null;
   refreshWorkspace(workspaceId: string): Promise<void>;
 
   openNote(workspaceId: string, path: string): Promise<void>;
@@ -273,19 +273,17 @@ export const useDocStore = create<DocState>()((set, get) => ({
     void persist(get);
   },
 
-  setWorkspaceAlias(workspaceId, input) {
-    const result = validateWorkspaceAlias(input, workspaceId, get().workspaces);
+  renameWorkspace(workspaceId, input) {
+    const result = validateWorkspaceName(input, workspaceId, get().workspaces);
     if (!result.ok) return result.error;
 
     set((state) => ({
-      workspaces: state.workspaces.map((workspace) => {
-        if (workspace.id !== workspaceId) return workspace;
-        const { alias: _previous, ...rest } = workspace;
-        return result.alias ? { ...rest, alias: result.alias } : rest;
-      }),
+      workspaces: state.workspaces.map((workspace) =>
+        workspace.id === workspaceId ? { ...workspace, name: result.name } : workspace,
+      ),
     }));
-    // L'alias est un préfixe de lien valide : les liens qui l'utilisent
-    // changent de cible, le graphe doit être recalculé.
+    // Le nom est le préfixe des liens cross-workspace : les liens écrits avec
+    // l'ancien nom ne sont plus résolus, ceux avec le nouveau le deviennent.
     reindex(set, get);
     void persist(get);
     return null;
@@ -765,12 +763,11 @@ async function persist(get: GetState): Promise<void> {
   if (!state.desktop) return;
 
   await saveSession({
-    workspaces: state.workspaces.map(({ id, name, alias, type, location, color }) => ({
+    workspaces: state.workspaces.map(({ id, name, type, location, color }) => ({
       id,
       name,
       type,
       location,
-      ...(alias ? { alias } : {}),
       ...(color ? { color } : {}),
     })),
     activeWorkspaceId: state.activeWorkspaceId,

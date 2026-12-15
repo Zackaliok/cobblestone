@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { activeEmojiQuery, type EmojiEntry } from '../../core/emoji/emoji';
-import { workspaceDisplayName } from '../../core/workspace/alias';
 import { rememberEmoji, useEmojiSuggestions } from '../emoji';
 import { useAllNotes } from '../hooks/useWorkspace';
 import { useDocStore } from '../store/DocStore';
@@ -29,16 +28,13 @@ export function SourceEditor() {
   const [caret, setCaret] = useState(0);
   const [highlighted, setHighlighted] = useState(0);
 
-  /**
-   * Cibles proposables : `slug` dans le workspace courant, `Nom:slug` ailleurs.
-   * `Nom` est le nom affiché — l'alias s'il existe —, accepté comme préfixe de lien.
-   */
+  /** Cibles proposables : `slug` dans le workspace courant, `Nom:slug` ailleurs. */
   const targets = useMemo(() => {
     if (!open) return [];
     return notes.map((note) => {
       if (note.workspaceId === open.workspaceId) return note.slug;
       const workspace = workspaces.find((candidate) => candidate.id === note.workspaceId);
-      return workspace ? `${workspaceDisplayName(workspace)}:${note.slug}` : note.slug;
+      return workspace ? `${workspace.name}:${note.slug}` : note.slug;
     });
   }, [notes, workspaces, open]);
 

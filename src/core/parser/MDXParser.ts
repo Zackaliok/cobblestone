@@ -2,7 +2,6 @@ import { dump, load } from 'js-yaml';
 
 import { basename, pathToSlug } from '../filesystem/FileSystem';
 import type { Note, ResolvedLink, WikiLink, Workspace } from '../workspace/types';
-import { findWorkspaceByLinkName } from '../workspace/alias';
 import { noteId } from '../workspace/types';
 import type { Heading, ParsedDocument } from './types';
 
@@ -267,7 +266,7 @@ function deriveTitle(parsed: ParsedDocument, path: string): string {
  * L'ambiguïté à trancher : dans `[[Wiki:process:onboarding]]`, `Wiki` est-il un
  * nom de workspace ou le premier dossier du chemin ? Règle retenue — le préfixe
  * n'est traité comme un workspace que s'il correspond au nom d'un workspace
- * ouvert — ou à son alias. Sinon le lien reste local et le `:` redevient un séparateur de chemin.
+ * ouvert. Sinon le lien reste local et le `:` redevient un séparateur de chemin.
  */
 export function resolveWikiLink(
   link: WikiLink,
@@ -279,7 +278,9 @@ export function resolveWikiLink(
   let slug = link.target;
 
   if (link.workspaceHint) {
-    const named = findWorkspaceByLinkName(workspaces, link.workspaceHint);
+    const named = workspaces.find(
+      (workspace) => workspace.name.toLowerCase() === link.workspaceHint!.toLowerCase(),
+    );
     if (named) {
       targetWorkspaceId = named.id;
     } else {
