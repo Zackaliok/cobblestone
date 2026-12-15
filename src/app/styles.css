@@ -731,6 +731,44 @@ button {
   max-width: 320px;
 }
 
+/* Pages proposées après `[[` dans le WYSIWYG */
+.wiki-link-menu {
+  z-index: 20;
+  min-width: 220px;
+  max-width: 320px;
+}
+
+.wiki-link-menu__empty {
+  padding: 6px 10px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+/* Wiki-links du WYSIWYG : une pastille par lien, cliquable, que l'on supprime d'un bloc */
+.editor__surface .wiki-link {
+  display: inline-block;
+  margin: 0 1px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  text-decoration: none;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: all;
+}
+
+.editor__surface .wiki-link::before {
+  content: '↗ ';
+  opacity: 0.6;
+  font-size: 0.85em;
+}
+
+.editor__surface .wiki-link:hover {
+  text-decoration: underline;
+}
+
 .emoji-menu .suggestions__item {
   display: flex;
   align-items: center;

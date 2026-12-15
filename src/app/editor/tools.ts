@@ -13,6 +13,7 @@ import { ImageTool, type ImageToolConfig } from './ImageTool';
 import { MdxBlockTool } from './MdxBlockTool';
 import { TableTool } from './TableTool';
 import { TextColorTool } from './TextColorTool';
+import { WikiLinkTool } from './WikiLinkTool';
 
 /** Réglages d'un tool, tels qu'Editor.js les attend dans `tools`. */
 export interface ToolSettings {
@@ -93,6 +94,8 @@ export function editorTools(imageConfig?: ImageToolConfig): Record<string, ToolS
     marker: { class: Marker },
     inlineCode: { class: InlineCode },
     textColor: { class: TextColorTool },
+    // Après le lien natif d'Editor.js : ses règles de nettoyage de `<a>` remplacent les siennes.
+    wikiLink: { class: WikiLinkTool },
     callout: { class: CalloutTool, inlineToolbar: true },
     table: { class: TableTool, inlineToolbar: true },
     mdx: { class: MdxBlockTool },

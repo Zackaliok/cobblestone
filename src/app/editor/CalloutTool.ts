@@ -1,6 +1,7 @@
 import type { BlockTool, BlockToolConstructorOptions } from '@editorjs/editorjs';
 
 import { CALLOUT_TYPES, type CalloutType } from '../../core/parser/MDXEditorConverter';
+import { sanitizeAnchor } from './WikiLinkTool';
 
 interface CalloutData {
   type: CalloutType;
@@ -69,7 +70,7 @@ export class CalloutTool implements BlockTool {
         b: true,
         i: true,
         mark: true,
-        a: { href: true },
+        a: sanitizeAnchor,
         code: { class: true },
       },
     };
