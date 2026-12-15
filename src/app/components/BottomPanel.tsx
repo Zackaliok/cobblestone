@@ -9,6 +9,7 @@ import { useDocStore } from '../store/DocStore';
 import { ContentWidthControl } from './ContentWidthControl';
 import { InlineCodeThemeControl } from './InlineCodeThemeControl';
 import { ZoomControl } from './ZoomControl';
+import { AutoSaveControl } from './AutoSaveControl';
 
 type Tab = 'backlinks' | 'orphans' | 'recents';
 
@@ -89,6 +90,7 @@ export function BottomPanel() {
         <ZoomControl />
         <ContentWidthControl />
         <InlineCodeThemeControl />
+        <AutoSaveControl />
         <button
           type="button"
           className="bottom-panel__collapse"
