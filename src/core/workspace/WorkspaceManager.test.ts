@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { MemoryFileSystem } from '../filesystem/MemoryFileSystem';
 import { normalizeRelativePath, pathToSlug } from '../filesystem/FileSystem';
-import { WorkspaceManager, uniqueWorkspaceName, workspaceNameFromPath } from './WorkspaceManager';
+import {
+  MAX_WORKSPACE_NAME_LENGTH,
+  WorkspaceManager,
+  uniqueWorkspaceName,
+  validateWorkspaceName,
+  workspaceNameFromPath,
+} from './WorkspaceManager';
 import type { Workspace } from './types';
 
 function manager(files: Record<string, string>) {
@@ -103,5 +109,39 @@ describe('workspaceNameFromPath', () => {
   it('prend le dernier segment, quel que soit le séparateur', () => {
     expect(workspaceNameFromPath('C:\\Users\\zacka\\Dev\\mon-projet')).toBe('mon-projet');
     expect(workspaceNameFromPath('/home/z/docs/')).toBe('docs');
+  });
+});
+
+describe('validateWorkspaceName', () => {
+  const workspaces: Workspace[] = [
+    { id: '1', name: 'Front', type: 'local', location: '/front/docs', status: 'ready' },
+    { id: '2', name: 'docs', type: 'local', location: '/back/docs', status: 'ready' },
+  ];
+
+  it('accepte un nom libre, espaces normalisés', () => {
+    expect(validateWorkspaceName('  Back   end ', '2', workspaces)).toEqual({ ok: true, name: 'Back end' });
+  });
+
+  it('laisse un workspace garder son propre nom, casse comprise', () => {
+    expect(validateWorkspaceName('front', '1', workspaces)).toEqual({ ok: true, name: 'front' });
+  });
+
+  it("refuse le nom d'un autre workspace, sans tenir compte de la casse", () => {
+    expect(validateWorkspaceName('FRONT', '2', workspaces).ok).toBe(false);
+  });
+
+  it('revient au nom du dossier quand la saisie est vide, en restant unique', () => {
+    // Le dossier de « Front » s'appelle `docs`, déjà pris par le workspace 2.
+    expect(validateWorkspaceName('  ', '1', workspaces)).toEqual({ ok: true, name: 'docs 2' });
+  });
+
+  it('refuse les caractères de la syntaxe des liens', () => {
+    for (const name of ['a:b', 'a|b', '[a]', 'a#b']) {
+      expect(validateWorkspaceName(name, '2', workspaces).ok).toBe(false);
+    }
+  });
+
+  it('refuse un nom trop long', () => {
+    expect(validateWorkspaceName('x'.repeat(MAX_WORKSPACE_NAME_LENGTH + 1), '2', workspaces).ok).toBe(false);
   });
 });

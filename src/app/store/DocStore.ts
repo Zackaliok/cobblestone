@@ -10,6 +10,7 @@ import { reconcileWithDisk } from '../../core/workspace/externalChanges';
 import {
   WorkspaceManager,
   uniqueWorkspaceName,
+  validateWorkspaceName,
   workspaceNameFromPath,
 } from '../../core/workspace/WorkspaceManager';
 import type {
@@ -93,6 +94,11 @@ interface DocState {
   addLocalWorkspace(): Promise<void>;
   removeWorkspace(workspaceId: string): Promise<void>;
   setActiveWorkspace(workspaceId: string): void;
+  /**
+   * Renomme le workspace (#63) — vide pour revenir au nom du dossier.
+   * Renvoie le message d'erreur si le nom est refusé, `null` sinon.
+   */
+  renameWorkspace(workspaceId: string, name: string): string | null;
   refreshWorkspace(workspaceId: string): Promise<void>;
 
   openNote(workspaceId: string, path: string): Promise<void>;
@@ -265,6 +271,22 @@ export const useDocStore = create<DocState>()((set, get) => ({
   setActiveWorkspace(workspaceId) {
     set({ activeWorkspaceId: workspaceId });
     void persist(get);
+  },
+
+  renameWorkspace(workspaceId, input) {
+    const result = validateWorkspaceName(input, workspaceId, get().workspaces);
+    if (!result.ok) return result.error;
+
+    set((state) => ({
+      workspaces: state.workspaces.map((workspace) =>
+        workspace.id === workspaceId ? { ...workspace, name: result.name } : workspace,
+      ),
+    }));
+    // Le nom est le préfixe des liens cross-workspace : les liens écrits avec
+    // l'ancien nom ne sont plus résolus, ceux avec le nouveau le deviennent.
+    reindex(set, get);
+    void persist(get);
+    return null;
   },
 
   refreshWorkspace(workspaceId) {

@@ -178,3 +178,43 @@ export function workspaceNameFromPath(path: string): string {
   const segments = path.replace(/\\/g, '/').replace(/\/+$/, '').split('/');
   return segments[segments.length - 1] || path;
 }
+
+export const MAX_WORKSPACE_NAME_LENGTH = 40;
+
+export type WorkspaceNameValidation = { ok: true; name: string } | { ok: false; error: string };
+
+/**
+ * Valide le nouveau nom saisi pour un workspace (#63).
+ *
+ * Le nom remplace celui du dossier partout, y compris comme préfixe des liens
+ * cross-workspace : les liens écrits avec l'ancien nom ne sont plus résolus.
+ * Il ne peut donc ni contenir les caractères de la syntaxe des liens, ni
+ * reprendre le nom d'un autre workspace. Un nom vide rend au workspace le nom
+ * de son dossier.
+ */
+export function validateWorkspaceName(
+  input: string,
+  workspaceId: string,
+  workspaces: Workspace[],
+): WorkspaceNameValidation {
+  const others = workspaces.filter((workspace) => workspace.id !== workspaceId);
+  const desired = input.trim().replace(/\s+/g, ' ');
+
+  if (!desired) {
+    const self = workspaces.find((workspace) => workspace.id === workspaceId);
+    const folder = self ? workspaceNameFromPath(self.location) : 'Workspace';
+    return { ok: true, name: uniqueWorkspaceName(folder, others) };
+  }
+
+  if (desired.length > MAX_WORKSPACE_NAME_LENGTH) {
+    return { ok: false, error: `${MAX_WORKSPACE_NAME_LENGTH} caractères maximum.` };
+  }
+  if (/[:[\]|#]/.test(desired)) {
+    return { ok: false, error: 'Les caractères : [ ] | # sont réservés aux liens.' };
+  }
+  if (others.some((workspace) => workspace.name.toLowerCase() === desired.toLowerCase())) {
+    return { ok: false, error: `« ${desired} » est déjà le nom d'un autre workspace.` };
+  }
+
+  return { ok: true, name: desired };
+}
