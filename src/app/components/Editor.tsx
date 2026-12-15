@@ -6,7 +6,7 @@ import {
   mdxToBlocks,
   type EditorBlock,
 } from '../../core/parser/MDXEditorConverter';
-import { parseFrontmatter, serializeDocument } from '../../core/parser/MDXParser';
+import { extractWikiLinks, parseFrontmatter, serializeDocument } from '../../core/parser/MDXParser';
 import { markdownFormat } from '../../core/parser/textColor';
 import { resolveImagePath } from '../../core/filesystem/FileSystem';
 import type { ImageToolConfig } from '../editor/ImageTool';
@@ -14,11 +14,13 @@ import { installInlineShortcuts } from '../editor/inlineShortcuts';
 import { installMarkdownShortcuts } from '../editor/markdownShortcuts';
 import { installPasteUndo } from '../editor/pasteUndo';
 import { blockCommands, EDITOR_I18N, editorTools } from '../editor/tools';
+import { installWikiLinkCaretFix, wikiLinkElement } from '../editor/WikiLinkTool';
 import { EmojiAutocomplete } from './EmojiAutocomplete';
 import { useDocStore } from '../store/DocStore';
 import { FrontmatterPanel } from './FrontmatterPanel';
 import { SlashCommandMenu } from './SlashCommandMenu';
 import { SourceEditor } from './SourceEditor';
+import { WikiLinkAutocomplete } from './WikiLinkAutocomplete';
 
 const SYNC_DELAY_MS = 300;
 
@@ -90,11 +92,28 @@ function WysiwygEditor() {
     const removeShortcuts = installMarkdownShortcuts(holder, () => editorRef.current);
     const removeInlineShortcuts = installInlineShortcuts(holder);
     const removePasteUndo = installPasteUndo(holder, () => editorRef.current);
+    const removeWikiLinkCaretFix = installWikiLinkCaretFix(holder);
+
+    // Un clic sur une pastille de wiki-link ouvre la page, comme dans l'aperçu.
+    // Une synchronisation en attente passe d'abord : un lien tout juste inséré
+    // doit figurer dans le brouillon que l'on quitte.
+    const onClick = (event: MouseEvent) => {
+      const chip = wikiLinkElement(event.target);
+      if (!chip || !note) return;
+      event.preventDefault();
+      const [link] = extractWikiLinks(`[[${chip.dataset.wiki ?? ''}]]`);
+      if (!link) return;
+      const pending = timerRef.current ? syncNow() : Promise.resolve();
+      void pending.then(() => useDocStore.getState().followLink(link, note.workspaceId));
+    };
+    holder.addEventListener('click', onClick);
 
     return () => {
+      holder.removeEventListener('click', onClick);
       removeShortcuts();
       removeInlineShortcuts();
       removePasteUndo();
+      removeWikiLinkCaretFix();
       if (timerRef.current) window.clearTimeout(timerRef.current);
       void editor.isReady
         .then(() => editor.destroy())
@@ -114,27 +133,31 @@ function WysiwygEditor() {
 
   function scheduleSync() {
     if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => void syncNow(), SYNC_DELAY_MS);
+  }
 
-    timerRef.current = window.setTimeout(() => {
-      const editor = editorRef.current;
-      if (!editor) return;
+  /** Recopie le contenu d'Editor.js dans le brouillon, sans attendre. */
+  function syncNow(): Promise<void> {
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+    const editor = editorRef.current;
+    if (!editor) return Promise.resolve();
 
-      void editor
-        .save()
-        .then((output: OutputData) => {
-          // Le frontmatter est relu à chaud : le panneau Propriétés peut avoir
-          // été modifié pendant la frappe.
-          const { frontmatter } = parseFrontmatter(useDocStore.getState().draft);
-          // Les couleurs de texte s'écrivent en JSX dans un `.mdx`, en HTML dans un `.md`.
-          const format = markdownFormat(useDocStore.getState().open?.path);
-          const body = blocksToMdx(output.blocks as unknown as EditorBlock[], format);
-          setDraft(serializeDocument(frontmatter, body));
-          setFailure(null);
-        })
-        .catch((error: unknown) => {
-          setFailure(error instanceof Error ? error.message : String(error));
-        });
-    }, SYNC_DELAY_MS);
+    return editor
+      .save()
+      .then((output: OutputData) => {
+        // Le frontmatter est relu à chaud : le panneau Propriétés peut avoir
+        // été modifié pendant la frappe.
+        const { frontmatter } = parseFrontmatter(useDocStore.getState().draft);
+        // Les couleurs de texte s'écrivent en JSX dans un `.mdx`, en HTML dans un `.md`.
+        const format = markdownFormat(useDocStore.getState().open?.path);
+        const body = blocksToMdx(output.blocks as unknown as EditorBlock[], format);
+        setDraft(serializeDocument(frontmatter, body));
+        setFailure(null);
+      })
+      .catch((error: unknown) => {
+        setFailure(error instanceof Error ? error.message : String(error));
+      });
   }
 
   if (!open) return <EmptyState />;
@@ -145,6 +168,7 @@ function WysiwygEditor() {
       {failure && <p className="editor__error">Synchronisation impossible : {failure}</p>}
       <div className="editor__surface" ref={holderRef} />
       <EmojiAutocomplete surfaceRef={holderRef} />
+      <WikiLinkAutocomplete surfaceRef={holderRef} />
       <SlashCommandMenu surfaceRef={holderRef} editorRef={editorRef} commands={BLOCK_COMMANDS} />
     </div>
   );
