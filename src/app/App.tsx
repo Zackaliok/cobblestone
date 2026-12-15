@@ -18,6 +18,7 @@ import { useActiveWorkspace, useIsDirty } from './hooks/useWorkspace';
 import { isLinuxDesktop } from './platform';
 import { useDocStore, type EditorView } from './store/DocStore';
 import { restoreZoom, useZoomStore } from './store/ZoomStore';
+import { restoreContentWidth } from './contentWidth';
 import { restoreInlineCodeTheme } from './inlineCodeTheme';
 import { isTextField, runUndoHandlers, undoShortcut } from './undo';
 import { zoomShortcut } from './zoom';
@@ -84,6 +85,7 @@ export function App() {
   useEffect(() => {
     restoreZoom();
     restoreInlineCodeTheme();
+    restoreContentWidth();
 
     const onKeyDown = (event: KeyboardEvent) => {
       const action = zoomShortcut(event);

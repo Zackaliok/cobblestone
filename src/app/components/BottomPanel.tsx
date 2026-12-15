@@ -6,6 +6,7 @@ import { noteId } from '../../core/workspace/types';
 import { useOpenNote } from '../hooks/useWorkspace';
 import { readBottomPanelCollapsed, rememberBottomPanelCollapsed } from '../panelPreferences';
 import { useDocStore } from '../store/DocStore';
+import { ContentWidthControl } from './ContentWidthControl';
 import { InlineCodeThemeControl } from './InlineCodeThemeControl';
 import { ZoomControl } from './ZoomControl';
 
@@ -86,6 +87,7 @@ export function BottomPanel() {
           </button>
         </div>
         <ZoomControl />
+        <ContentWidthControl />
         <InlineCodeThemeControl />
         <button
           type="button"
