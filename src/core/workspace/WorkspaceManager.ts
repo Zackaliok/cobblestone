@@ -1,7 +1,7 @@
 import {
   flattenFiles,
   isDocumentFile,
-  isImageFile,
+  isViewableFile,
   normalizeRelativePath,
   type FileSystem,
 } from '../filesystem/FileSystem';
@@ -57,7 +57,7 @@ export class WorkspaceManager {
   async scan(workspaceId: string): Promise<ScanResult> {
     const fileSystem = this.fileSystem(workspaceId);
     const tree = await fileSystem.list();
-    // L'arbre contient aussi les images ; seuls les documents deviennent des notes.
+    // L'arbre contient aussi les images et les PDF ; seuls les documents deviennent des notes.
     const files = flattenFiles(tree).filter((file) => isDocumentFile(file.name));
 
     const notes: Note[] = [];
@@ -151,9 +151,9 @@ export class WorkspaceManager {
   }
 }
 
-/** Ajoute `.mdx` à un nom de note sans extension. Une image garde la sienne. */
+/** Ajoute `.mdx` à un nom de note sans extension. Une image ou un PDF garde la sienne. */
 function ensureExtension(path: string): string {
-  return /\.mdx?$/i.test(path) || isImageFile(path) ? path : `${path}.mdx`;
+  return /\.mdx?$/i.test(path) || isViewableFile(path) ? path : `${path}.mdx`;
 }
 
 /**
