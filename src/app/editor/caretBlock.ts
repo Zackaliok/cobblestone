@@ -21,7 +21,7 @@ export function caretBlock(editor: EditorJS, surface: HTMLElement): CaretBlock |
   const node = selection.anchorNode;
   if (!node || !surface.contains(node)) return null;
   const element = node instanceof Element ? node : node.parentElement;
-  const input = element?.closest<HTMLElement>('[contenteditable="true"]');
+  const input = editableZone(element);
   const holder = element?.closest<HTMLElement>('.ce-block');
   if (!input || !holder?.contains(input) || !holder.dataset.id) return null;
 
@@ -32,6 +32,17 @@ export function caretBlock(editor: EditorJS, surface: HTMLElement): CaretBlock |
   if (!block) return null;
 
   return { block, index, holder, input, caret: selection.getRangeAt(0) };
+}
+
+/**
+ * Zone de saisie qui contient `element`, telle qu'Editor.js la voit : la zone
+ * `contenteditable`, ou l'élément de la liste de tâches, qui partage la sienne
+ * avec les autres éléments (voir `ChecklistTool`).
+ */
+export function editableZone(element: Element | null | undefined): HTMLElement | null {
+  const input = element?.closest<HTMLElement>('[contenteditable="true"]') ?? null;
+  const item = element?.closest<HTMLElement>('.cdx-checklist__item');
+  return item && input?.contains(item) ? item : input;
 }
 
 /** Texte de `container` situé avant le curseur. */

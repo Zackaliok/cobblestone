@@ -1804,19 +1804,59 @@ button {
   color: var(--text-faint);
 }
 
-/* Liste de tâches : le tool injecte un thème clair, qualifié ici pour l'emporter. */
-.codex-editor .cdx-checklist__item-checkbox-check {
-  border-color: var(--border-strong);
-  background: var(--bg-inset);
+/* Liste de tâches (ChecklistTool) : une seule zone éditable, un `<div>` par
+   élément ; la case est dessinée en `::before` dans la marge de gauche. */
+.cdx-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  outline: none;
 }
 
-.codex-editor .cdx-checklist__item--checked .cdx-checklist__item-checkbox-check {
+.cdx-checklist__item {
+  position: relative;
+  min-height: 1.57em;
+  padding-left: 30px;
+  line-height: 1.57em;
+}
+
+.cdx-checklist__item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(0.785em - 10px);
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--bg-inset);
+  cursor: pointer;
+}
+
+.cdx-checklist__item--checked::before {
   border-color: var(--accent);
   background: var(--accent);
 }
 
-.codex-editor .cdx-checklist__item--checked .cdx-checklist__item-text {
-  color: var(--text-dim);
+/* La coche, tracée par deux bords d'un rectangle tourné. */
+.cdx-checklist__item--checked::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: calc(0.785em - 6px);
+  width: 5px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+/* Estompé par l'opacité et non par la couleur : Chrome, en fusionnant deux
+   éléments de couleurs différentes, figerait la couleur dans un <span>. */
+.cdx-checklist__item--checked {
+  opacity: 0.6;
 }
 
 .cdx-marker,

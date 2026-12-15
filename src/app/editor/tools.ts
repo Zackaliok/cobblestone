@@ -1,4 +1,3 @@
-import Checklist from '@editorjs/checklist';
 import Delimiter from '@editorjs/delimiter';
 import type { ToolboxConfig, ToolboxConfigEntry } from '@editorjs/editorjs';
 import Header from '@editorjs/header';
@@ -9,6 +8,7 @@ import Quote from '@editorjs/quote';
 
 import type { SearchableCommand } from '../../core/editor/slashCommands';
 import { CalloutTool } from './CalloutTool';
+import { ChecklistTool } from './ChecklistTool';
 import { ImageTool, type ImageToolConfig } from './ImageTool';
 import { MdxBlockTool } from './MdxBlockTool';
 import { TableTool } from './TableTool';
@@ -86,7 +86,7 @@ export function editorTools(imageConfig?: ImageToolConfig): Record<string, ToolS
         { title: 'Liste numérotée', icon: ICON_ORDERED_LIST, data: { style: 'ordered' } },
       ],
     },
-    checklist: { class: Checklist, inlineToolbar: true, toolbox: { title: 'Liste de tâches' } },
+    checklist: { class: ChecklistTool, inlineToolbar: true, toolbox: { title: 'Liste de tâches' } },
     quote: { class: Quote, inlineToolbar: true, toolbox: { title: 'Citation' } },
     delimiter: { class: Delimiter, toolbox: { title: 'Séparateur' } },
     image: { class: ImageTool, config: imageConfig },
