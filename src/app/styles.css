@@ -227,6 +227,58 @@ button {
   font-weight: 700;
 }
 
+.workspace-tab__rename {
+  padding: 4px 2px;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1;
+  /* Visible au survol seulement : l'onglet reste sobre au repos (#63). */
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.workspace-tab:hover .workspace-tab__rename,
+.workspace-tab__rename:focus-visible {
+  opacity: 1;
+}
+
+.workspace-tab__rename:hover {
+  color: var(--accent);
+}
+
+.workspace-tab__alias {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 8px;
+}
+
+.workspace-tab__input {
+  padding: 2px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg-inset);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.workspace-tab__input:focus {
+  border-color: var(--accent);
+}
+
+.workspace-tab__input.is-invalid {
+  border-color: var(--danger);
+}
+
+/* En ligne, pas en bulle : la barre d'onglets défile et rognerait une bulle. */
+.workspace-tab__error {
+  color: var(--danger);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .workspace-tab__close {
   padding: 4px 10px 4px 4px;
   color: var(--text-faint);

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 
 import { backlinks, orphanNodes, outgoingLinks } from '../../core/graph/KnowledgeGraph';
 import type { GraphNode } from '../../core/graph/types';
+import { workspaceDisplayName } from '../../core/workspace/alias';
 import { noteId } from '../../core/workspace/types';
 import { useOpenNote } from '../hooks/useWorkspace';
 import { readBottomPanelCollapsed, rememberBottomPanelCollapsed } from '../panelPreferences';
@@ -56,8 +57,10 @@ export function BottomPanel() {
     if (target) void openNote(target.workspaceId, target.path);
   };
 
-  const workspaceName = (id: string) =>
-    workspaces.find((workspace) => workspace.id === id)?.name ?? '';
+  const workspaceName = (id: string) => {
+    const workspace = workspaces.find((candidate) => candidate.id === id);
+    return workspace ? workspaceDisplayName(workspace) : '';
+  };
 
   return (
     <section className={collapsed ? 'bottom-panel is-collapsed' : 'bottom-panel'}>

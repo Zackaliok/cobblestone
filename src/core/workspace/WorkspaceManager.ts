@@ -6,6 +6,7 @@ import {
   type FileSystem,
 } from '../filesystem/FileSystem';
 import { parseNote, serializeDocument } from '../parser/MDXParser';
+import { workspaceLinkNames } from './alias';
 import type { FileEntry, Note, Workspace } from './types';
 
 /**
@@ -163,7 +164,7 @@ function ensureExtension(path: string): string {
  * (`[[Wiki:page]]`). Deux workspaces homonymes rendraient ces liens ambigus.
  */
 export function uniqueWorkspaceName(desired: string, existing: Workspace[]): string {
-  const taken = new Set(existing.map((workspace) => workspace.name.toLowerCase()));
+  const taken = new Set(existing.flatMap(workspaceLinkNames));
   const base = desired.trim() || 'Workspace';
 
   if (!taken.has(base.toLowerCase())) return base;

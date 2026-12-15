@@ -6,6 +6,7 @@ import { MemoryFileSystem } from '../../core/filesystem/MemoryFileSystem';
 import { buildGraph } from '../../core/graph/KnowledgeGraph';
 import type { Graph } from '../../core/graph/types';
 import { resolveWikiLink } from '../../core/parser/MDXParser';
+import { validateWorkspaceAlias } from '../../core/workspace/alias';
 import { reconcileWithDisk } from '../../core/workspace/externalChanges';
 import {
   WorkspaceManager,
@@ -93,6 +94,11 @@ interface DocState {
   addLocalWorkspace(): Promise<void>;
   removeWorkspace(workspaceId: string): Promise<void>;
   setActiveWorkspace(workspaceId: string): void;
+  /**
+   * Applique un alias au workspace — vide pour revenir au nom du dossier.
+   * Renvoie le message d'erreur si l'alias est refusé, `null` sinon.
+   */
+  setWorkspaceAlias(workspaceId: string, alias: string): string | null;
   refreshWorkspace(workspaceId: string): Promise<void>;
 
   openNote(workspaceId: string, path: string): Promise<void>;
@@ -265,6 +271,24 @@ export const useDocStore = create<DocState>()((set, get) => ({
   setActiveWorkspace(workspaceId) {
     set({ activeWorkspaceId: workspaceId });
     void persist(get);
+  },
+
+  setWorkspaceAlias(workspaceId, input) {
+    const result = validateWorkspaceAlias(input, workspaceId, get().workspaces);
+    if (!result.ok) return result.error;
+
+    set((state) => ({
+      workspaces: state.workspaces.map((workspace) => {
+        if (workspace.id !== workspaceId) return workspace;
+        const { alias: _previous, ...rest } = workspace;
+        return result.alias ? { ...rest, alias: result.alias } : rest;
+      }),
+    }));
+    // L'alias est un préfixe de lien valide : les liens qui l'utilisent
+    // changent de cible, le graphe doit être recalculé.
+    reindex(set, get);
+    void persist(get);
+    return null;
   },
 
   refreshWorkspace(workspaceId) {
@@ -741,11 +765,12 @@ async function persist(get: GetState): Promise<void> {
   if (!state.desktop) return;
 
   await saveSession({
-    workspaces: state.workspaces.map(({ id, name, type, location, color }) => ({
+    workspaces: state.workspaces.map(({ id, name, alias, type, location, color }) => ({
       id,
       name,
       type,
       location,
+      ...(alias ? { alias } : {}),
       ...(color ? { color } : {}),
     })),
     activeWorkspaceId: state.activeWorkspaceId,

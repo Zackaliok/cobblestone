@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { dirname, isImageFile } from '../../core/filesystem/FileSystem';
+import { workspaceDisplayName } from '../../core/workspace/alias';
 import type { FileEntry } from '../../core/workspace/types';
 import { useSearch } from '../hooks/useSearch';
 import { useActiveTree, useActiveWorkspace } from '../hooks/useWorkspace';
@@ -57,6 +58,11 @@ function SearchResults({ hits }: { hits: ReturnType<typeof useSearch>['hits'] })
   const openNote = useDocStore((state) => state.openNote);
   const workspaces = useDocStore((state) => state.workspaces);
 
+  const workspaceLabel = (id: string) => {
+    const workspace = workspaces.find((candidate) => candidate.id === id);
+    return workspace ? workspaceDisplayName(workspace) : '';
+  };
+
   if (hits.length === 0) {
     return <p className="sidebar__empty">Aucun résultat.</p>;
   }
@@ -73,7 +79,7 @@ function SearchResults({ hits }: { hits: ReturnType<typeof useSearch>['hits'] })
           >
             <span className="results__title">{hit.note.title}</span>
             <span className="results__path">
-              {workspaces.find((w) => w.id === hit.note.workspaceId)?.name} · {hit.note.path}
+              {workspaceLabel(hit.note.workspaceId)} · {hit.note.path}
             </span>
             <span className="results__excerpt">
               {highlight(hit.excerpt, hit.highlights)}

@@ -2,6 +2,7 @@
 
 export * from './workspace/types';
 export * from './workspace/WorkspaceManager';
+export * from './workspace/alias';
 
 export * from './filesystem/FileSystem';
 export { TauriFileSystem } from './filesystem/TauriFileSystem';

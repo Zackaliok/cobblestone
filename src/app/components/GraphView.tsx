@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react';
 
 import { filterGraphByWorkspace } from '../../core/graph/KnowledgeGraph';
 import type { Graph, GraphNode } from '../../core/graph/types';
+import { workspaceDisplayName } from '../../core/workspace/alias';
 import { useDocStore } from '../store/DocStore';
 
 interface LayoutNode extends SimulationNodeDatum, GraphNode {}
@@ -73,8 +74,10 @@ export function GraphView() {
     if (note) void openNote(note.workspaceId, note.path);
   };
 
-  const workspaceName = (id: string) =>
-    workspaces.find((workspace) => workspace.id === id)?.name ?? 'inconnu';
+  const workspaceName = (id: string) => {
+    const workspace = workspaces.find((candidate) => candidate.id === id);
+    return workspace ? workspaceDisplayName(workspace) : 'inconnu';
+  };
 
   return (
     <div className="graph">
