@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 
+import { isPdfFile } from '../core/filesystem/FileSystem';
 import { BottomPanel } from './components/BottomPanel';
 import { ConflictBanner } from './components/ConflictBanner';
 import { CrashNotice } from './components/CrashNotice';
@@ -7,6 +8,7 @@ import { Editor } from './components/Editor';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HistoryPanel } from './components/HistoryPanel';
 import { ImageViewer } from './components/ImageViewer';
+import { PdfViewer } from './components/PdfViewer';
 import { RecoveryNotice } from './components/RecoveryNotice';
 import { SearchBar } from './components/SearchBar';
 import { Sidebar } from './components/Sidebar';
@@ -39,7 +41,7 @@ export function App() {
   const status = useDocStore((state) => state.status);
   const setStatus = useDocStore((state) => state.setStatus);
   const open = useDocStore((state) => state.open);
-  const openImage = useDocStore((state) => state.openImage);
+  const viewedFile = useDocStore((state) => state.viewedFile);
   const dirty = useIsDirty();
   const workspace = useActiveWorkspace();
 
@@ -186,11 +188,15 @@ export function App() {
           <div className="app__view">
             <ErrorBoundary
               scope="view"
-              resetKey={`${view}:${open?.workspaceId}:${open?.path}:${openImage?.path}`}
+              resetKey={`${view}:${open?.workspaceId}:${open?.path}:${viewedFile?.path}`}
             >
-              {openImage ? (
-                // Clé par image : changer d'image repart de l'ajustement à la fenêtre.
-                <ImageViewer key={`${openImage.workspaceId}::${openImage.path}`} />
+              {viewedFile ? (
+                // Clé par fichier : en changer repart de l'ajustement à la fenêtre.
+                isPdfFile(viewedFile.path) ? (
+                  <PdfViewer key={`${viewedFile.workspaceId}::${viewedFile.path}`} />
+                ) : (
+                  <ImageViewer key={`${viewedFile.workspaceId}::${viewedFile.path}`} />
+                )
               ) : (
                 <Suspense fallback={<div className="boot">Chargement de la vue…</div>}>
                   {view === 'wysiwyg' && <Editor mode="wysiwyg" />}
@@ -224,9 +230,9 @@ export function App() {
 }
 
 function ViewTab({ id, label }: { id: EditorView; label: string }) {
-  // Pendant l'affichage d'une image, aucun onglet n'est actif : en cliquer un
-  // ferme l'image et revient au document.
-  const active = useDocStore((state) => state.view === id && !state.openImage);
+  // Pendant l'affichage d'une image ou d'un PDF, aucun onglet n'est actif : en
+  // cliquer un ferme le fichier et revient au document.
+  const active = useDocStore((state) => state.view === id && !state.viewedFile);
   const setView = useDocStore((state) => state.setView);
 
   return (

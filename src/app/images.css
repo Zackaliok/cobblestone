@@ -167,3 +167,159 @@
   color: var(--text-faint);
   font-size: 12px;
 }
+
+/* ---------------------------------------------------------------------------
+   Lecteur de PDF (issue #32). La barre d'état reprend celle des images.
+   ------------------------------------------------------------------------ */
+
+.pdf-viewer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.pdf-viewer__stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: #1f2229;
+  outline: none;
+}
+
+/* Le padding doit suivre `STAGE_PADDING` dans PdfViewer.tsx. */
+.pdf-viewer__pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: max-content;
+  min-width: 100%;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.pdf-viewer__page {
+  position: relative;
+  flex: none;
+  /* Une page encore non dessinée reste blanche, comme du papier. */
+  background: #fff;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+
+.pdf-viewer__page canvas {
+  display: block;
+}
+
+.pdf-viewer__page-error {
+  position: absolute;
+  inset: auto 0 0;
+  margin: 0;
+  padding: 6px 10px;
+  background: rgba(247, 118, 142, 0.15);
+  color: #8a1f33;
+  font-size: 12px;
+}
+
+.pdf-viewer__message {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-faint);
+}
+
+.pdf-viewer__message--error {
+  color: #ffc4ce;
+}
+
+.pdf-viewer__page-nav,
+.pdf-viewer__zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.pdf-viewer__page-input {
+  width: 3.5em;
+  padding: 1px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-inset);
+  color: var(--text);
+  font: inherit;
+  text-align: right;
+}
+
+.image-viewer__toggle:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* Calque de texte de pdf.js : du texte transparent posé sur le canvas, pour
+   pouvoir sélectionner et copier. Repris de `pdfjs-dist/web/pdf_viewer.css`. */
+.pdf-viewer .textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.pdf-viewer .textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.pdf-viewer .textLayer > :not(.markedContent),
+.pdf-viewer .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.pdf-viewer .textLayer .markedContent {
+  display: contents;
+}
+
+.pdf-viewer .textLayer span[role='img'] {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+.pdf-viewer .textLayer ::selection {
+  background: rgba(0, 100, 255, 0.25);
+}
+
+.pdf-viewer .textLayer br::selection {
+  background: transparent;
+}
+
+.pdf-viewer .textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}

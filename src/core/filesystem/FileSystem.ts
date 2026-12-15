@@ -95,9 +95,22 @@ export function isImageFile(name: string): boolean {
   return imageMimeType(name) !== undefined;
 }
 
-/** Fichiers remontés dans l'arborescence d'un workspace : documents et images. */
+/** Documents PDF (specs clients…), affichés en lecture seule. */
+export function isPdfFile(name: string): boolean {
+  return name.toLowerCase().endsWith('.pdf');
+}
+
+/**
+ * Fichiers affichés par une visionneuse plutôt qu'ouverts comme notes :
+ * images et PDF. Ils ne sont jamais modifiés par Cobblestone.
+ */
+export function isViewableFile(name: string): boolean {
+  return isImageFile(name) || isPdfFile(name);
+}
+
+/** Fichiers remontés dans l'arborescence d'un workspace : documents, images et PDF. */
 export function isWorkspaceFile(name: string): boolean {
-  return isDocumentFile(name) || isImageFile(name);
+  return isDocumentFile(name) || isViewableFile(name);
 }
 
 /**

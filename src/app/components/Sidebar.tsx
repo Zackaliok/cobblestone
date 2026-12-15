@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { dirname, isImageFile } from '../../core/filesystem/FileSystem';
+import { dirname, isImageFile, isPdfFile } from '../../core/filesystem/FileSystem';
 import type { FileEntry } from '../../core/workspace/types';
 import { useSearch } from '../hooks/useSearch';
 import { useActiveTree, useActiveWorkspace } from '../hooks/useWorkspace';
@@ -132,9 +132,9 @@ function TreeNode({
 }) {
   const [expanded, setExpanded] = useState(depth < 1);
   const open = useDocStore((state) => state.open);
-  const openImage = useDocStore((state) => state.openImage);
+  const viewedFile = useDocStore((state) => state.viewedFile);
   const openNote = useDocStore((state) => state.openNote);
-  const openImageFile = useDocStore((state) => state.openImageFile);
+  const viewFile = useDocStore((state) => state.viewFile);
 
   if (entry.isDirectory) {
     return (
@@ -169,12 +169,17 @@ function TreeNode({
   }
 
   const image = isImageFile(entry.name);
-  // Une image affichée masque le document ouvert : c'est elle qu'on surligne.
-  const shown = openImage ?? open;
+  const pdf = isPdfFile(entry.name);
+  // Une image ou un PDF affiché masque le document ouvert : c'est lui qu'on surligne.
+  const shown = viewedFile ?? open;
   const isOpen = shown?.workspaceId === workspaceId && shown.path === entry.path;
 
   return (
-    <li className={image ? 'tree__file tree__file--image' : 'tree__file'}>
+    <li
+      className={
+        image ? 'tree__file tree__file--image' : pdf ? 'tree__file tree__file--pdf' : 'tree__file'
+      }
+    >
       <div className={isOpen ? 'tree__row is-open' : 'tree__row'}>
         <button
           type="button"
@@ -182,7 +187,7 @@ function TreeNode({
           style={{ paddingLeft: `${depth * 12 + 20}px` }}
           title={entry.name}
           onClick={() =>
-            image ? openImageFile(workspaceId, entry.path) : void openNote(workspaceId, entry.path)
+            image || pdf ? viewFile(workspaceId, entry.path) : void openNote(workspaceId, entry.path)
           }
         >
           {image && (
@@ -200,6 +205,23 @@ function TreeNode({
               <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
               <circle cx="5.5" cy="6.5" r="1.3" />
               <path d="m2 12.5 4-4 3 3 2-2 3.5 3.5" />
+            </svg>
+          )}
+          {pdf && (
+            <svg
+              className="tree__icon"
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+              aria-label="PDF"
+            >
+              <path d="M3.5 1.5h6l3.5 3.5v9.5h-9.5z" />
+              <path d="M9.5 1.5V5H13" />
+              <path d="M5.5 8.5h5M5.5 11h5" />
             </svg>
           )}
           {entry.name}
