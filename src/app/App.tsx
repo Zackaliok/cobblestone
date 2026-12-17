@@ -14,6 +14,7 @@ import { SearchBar } from './components/SearchBar';
 import { Sidebar } from './components/Sidebar';
 import { UpdateNotice } from './components/UpdateNotice';
 import { WorkspaceTabs } from './components/WorkspaceTabs';
+import { homeShortcutLabel, isHomeShortcut } from './homepage';
 import { useActiveWorkspace, useIsDirty } from './hooks/useWorkspace';
 import { isLinuxDesktop } from './platform';
 import { useDocStore, type EditorView } from './store/DocStore';
@@ -45,6 +46,7 @@ export function App() {
   const viewedFile = useDocStore((state) => state.viewedFile);
   const dirty = useIsDirty();
   const workspace = useActiveWorkspace();
+  const openHomepage = useDocStore((state) => state.openHomepage);
 
   useEffect(() => {
     void initialize();
@@ -64,6 +66,18 @@ export function App() {
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [save]);
+
+  // Ctrl+Maj+H / Cmd+Maj+H : retour à la page d'accueil (#73). En phase de
+  // capture, pour la même raison que Ctrl+S.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isHomeShortcut(event) || event.isComposing) return;
+      event.preventDefault();
+      void openHomepage();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [openHomepage]);
 
   // Comme dans un IDE : en revenant sur la fenêtre, on vérifie que le fichier
   // ouvert n'a pas été modifié entre-temps par un autre outil.
@@ -148,6 +162,7 @@ export function App() {
   return (
     <div className="app">
       <header className="app__header">
+        <HomeButton />
         <WorkspaceTabs />
       </header>
 
@@ -228,6 +243,48 @@ export function App() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Accès rapide à la page d'accueil, en haut à gauche (#73). */
+function HomeButton() {
+  const openHomepage = useDocStore((state) => state.openHomepage);
+  const homepage = useDocStore((state) => state.homepage);
+  // Surligné quand la page d'accueil est affichée : sa note, ou l'écran vide
+  // lorsqu'aucune n'est liée.
+  const active = useDocStore((state) =>
+    state.viewedFile
+      ? false
+      : state.homepage
+        ? state.open?.workspaceId === state.homepage.workspaceId &&
+          state.open.path === state.homepage.path
+        : state.open === null,
+  );
+  const label = `Page d'accueil (${homeShortcutLabel()})`;
+
+  return (
+    <button
+      type="button"
+      className={active ? 'home-button is-active' : 'home-button'}
+      onClick={() => void openHomepage()}
+      title={homepage ? `${label} : ${homepage.path}` : label}
+      aria-label="Page d'accueil"
+      aria-current={active ? 'page' : undefined}
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M2 7.5 8 2.5l6 5" />
+        <path d="M3.5 6.5v7h3.5v-4h2v4h3.5v-7" />
+      </svg>
+    </button>
   );
 }
 

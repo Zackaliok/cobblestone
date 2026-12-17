@@ -135,6 +135,7 @@ function TreeNode({
   const viewedFile = useDocStore((state) => state.viewedFile);
   const openNote = useDocStore((state) => state.openNote);
   const viewFile = useDocStore((state) => state.viewFile);
+  const homepage = useDocStore((state) => state.homepage);
 
   if (entry.isDirectory) {
     return (
@@ -173,6 +174,7 @@ function TreeNode({
   // Une image ou un PDF affiché masque le document ouvert : c'est lui qu'on surligne.
   const shown = viewedFile ?? open;
   const isOpen = shown?.workspaceId === workspaceId && shown.path === entry.path;
+  const isHome = homepage?.workspaceId === workspaceId && homepage.path === entry.path;
 
   return (
     <li
@@ -226,14 +228,25 @@ function TreeNode({
           )}
           {entry.name}
         </button>
-        <FileActions workspaceId={workspaceId} path={entry.path} name={entry.name} />
+        {isHome && (
+          <span className="tree__home-mark" title="Page d'accueil" aria-label="Page d'accueil">
+            ⌂
+          </span>
+        )}
+        <FileActions
+          workspaceId={workspaceId}
+          path={entry.path}
+          name={entry.name}
+          canBeHome={!image && !pdf}
+          isHome={isHome}
+        />
       </div>
     </li>
   );
 }
 
 /**
- * Renommage et suppression.
+ * Page d'accueil, renommage et suppression.
  *
  * La suppression demande une confirmation en deux temps, dans l'interface
  * plutôt que via une boîte système : c'est une action irréversible sur un
@@ -243,13 +256,20 @@ function FileActions({
   workspaceId,
   path,
   name,
+  canBeHome,
+  isHome,
 }: {
   workspaceId: string;
   path: string;
   name: string;
+  /** Une note seulement : une image ou un PDF ne peut pas servir de page d'accueil. */
+  canBeHome: boolean;
+  isHome: boolean;
 }) {
   const renameNote = useDocStore((state) => state.renameNote);
   const deleteNote = useDocStore((state) => state.deleteNote);
+  const setHomepage = useDocStore((state) => state.setHomepage);
+  const clearHomepage = useDocStore((state) => state.clearHomepage);
 
   const [mode, setMode] = useState<'idle' | 'rename' | 'confirm-delete'>('idle');
   const [value, setValue] = useState(name);
@@ -302,6 +322,17 @@ function FileActions({
 
   return (
     <span className="tree__actions">
+      {canBeHome && (
+        <button
+          type="button"
+          className={isHome ? 'tree__action is-active' : 'tree__action'}
+          title={isHome ? "Retirer la page d'accueil" : "Définir comme page d'accueil"}
+          aria-pressed={isHome}
+          onClick={() => (isHome ? clearHomepage() : setHomepage(workspaceId, path))}
+        >
+          ⌂
+        </button>
+      )}
       <button
         type="button"
         className="tree__action"
