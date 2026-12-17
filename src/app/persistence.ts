@@ -17,12 +17,20 @@ import { isDesktop } from './platform';
 const STORE_FILE = 'cobblestone.json';
 const BROWSER_KEY = 'cobblestone:session';
 
+/** Note affichée au lancement et rouverte par le bouton d'accueil (#73). */
+export interface HomepageRef {
+  workspaceId: string;
+  path: string;
+}
+
 export interface PersistedSession {
   workspaces: WorkspaceDescriptor[];
   activeWorkspaceId: string | null;
+  /** Absent des sessions écrites avant #73 : lu comme `null`. */
+  homepage?: HomepageRef | null;
 }
 
-const EMPTY: PersistedSession = { workspaces: [], activeWorkspaceId: null };
+const EMPTY: PersistedSession = { workspaces: [], activeWorkspaceId: null, homepage: null };
 
 type TauriStore = {
   get<T>(key: string): Promise<T | undefined>;
@@ -45,16 +53,35 @@ export async function loadSession(): Promise<PersistedSession> {
   try {
     if (isDesktop()) {
       const store = await desktopStore();
-      const session = await store.get<PersistedSession>('session');
-      return session ?? EMPTY;
+      return normalizeSession(await store.get<PersistedSession>('session'));
     }
 
     const raw = window.localStorage.getItem(BROWSER_KEY);
-    return raw ? (JSON.parse(raw) as PersistedSession) : EMPTY;
+    return normalizeSession(raw ? (JSON.parse(raw) as PersistedSession) : undefined);
   } catch {
     // Une session corrompue ne doit pas empêcher le démarrage : on repart vide.
     return EMPTY;
   }
+}
+
+/**
+ * Complète une session lue sur le disque : les champs ajoutés après coup
+ * (comme `homepage`) manquent dans les fichiers écrits par une version
+ * antérieure, et une valeur malformée ne doit pas casser le démarrage.
+ */
+export function normalizeSession(session: Partial<PersistedSession> | null | undefined): PersistedSession {
+  if (!session) return EMPTY;
+  return {
+    workspaces: Array.isArray(session.workspaces) ? session.workspaces : [],
+    activeWorkspaceId: session.activeWorkspaceId ?? null,
+    homepage: isHomepageRef(session.homepage) ? session.homepage : null,
+  };
+}
+
+function isHomepageRef(value: unknown): value is HomepageRef {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.workspaceId === 'string' && typeof candidate.path === 'string';
 }
 
 export async function saveSession(session: PersistedSession): Promise<void> {

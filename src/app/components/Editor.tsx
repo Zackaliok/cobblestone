@@ -15,6 +15,7 @@ import { installMarkdownShortcuts } from '../editor/markdownShortcuts';
 import { installPasteUndo } from '../editor/pasteUndo';
 import { blockCommands, EDITOR_I18N, editorTools } from '../editor/tools';
 import { installWikiLinkCaretFix, wikiLinkElement } from '../editor/WikiLinkTool';
+import { homeShortcutLabel } from '../homepage';
 import { EmojiAutocomplete } from './EmojiAutocomplete';
 import { useDocStore } from '../store/DocStore';
 import { FrontmatterPanel } from './FrontmatterPanel';
@@ -181,10 +182,18 @@ function toEditorData(raw: string): OutputData {
 }
 
 export function EmptyState() {
+  const hasHomepage = useDocStore((state) => state.homepage !== null);
+
   return (
     <div className="empty-state">
       <h2>Aucun document ouvert</h2>
       <p>Choisissez un fichier dans la barre latérale, ou créez-en un nouveau.</p>
+      {!hasHomepage && (
+        <p>
+          Pour retrouver une note dès le lancement, survolez-la dans la barre latérale et cliquez
+          sur ⌂ : elle deviendra votre page d'accueil ({homeShortcutLabel()}).
+        </p>
+      )}
     </div>
   );
 }

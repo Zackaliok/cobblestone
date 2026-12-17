@@ -27,6 +27,7 @@ import {
   loadSession,
   saveRecovery,
   saveSession,
+  type HomepageRef,
   type RecoveredDraft,
 } from '../persistence';
 import { isDesktop } from '../platform';
@@ -90,6 +91,8 @@ interface DocState {
   status: StatusMessage | null;
   /** Brouillon retrouvé après une fermeture inattendue, en attente de décision. */
   recovery: RecoveredDraft | null;
+  /** Note ouverte au lancement et par le bouton d'accueil (#73), `null` si aucune. */
+  homepage: HomepageRef | null;
 
   initialize(): Promise<void>;
   addLocalWorkspace(): Promise<void>;
@@ -107,6 +110,14 @@ interface DocState {
   viewFile(workspaceId: string, path: string): void;
   closeViewedFile(): void;
   restoreRecovery(): Promise<void>;
+  /** Lie la page d'accueil à une note d'un workspace. */
+  setHomepage(workspaceId: string, path: string): void;
+  clearHomepage(): void;
+  /**
+   * Affiche la page d'accueil : la note liée, ou l'écran vide si aucune ne
+   * l'est. Le brouillon en cours est protégé comme pour toute ouverture.
+   */
+  openHomepage(): Promise<void>;
   dismissRecovery(): void;
   setDraft(draft: string): void;
   /** `quiet` : pas de message « enregistré » (sauvegarde automatique). Les erreurs s'affichent toujours. */
@@ -157,6 +168,7 @@ export const useDocStore = create<DocState>()((set, get) => ({
   searchQuery: '',
   status: null,
   recovery: null,
+  homepage: null,
 
   async initialize() {
     if (!isDesktop()) {
@@ -181,8 +193,11 @@ export const useDocStore = create<DocState>()((set, get) => ({
         session.activeWorkspaceId && workspaces.some((w) => w.id === session.activeWorkspaceId)
           ? session.activeWorkspaceId
           : (workspaces[0]?.id ?? null),
+      homepage: session.homepage ?? null,
       ready: true,
     });
+
+    await openHomepageAtLaunch(set, get);
 
     // Ne proposer la restauration que si le workspace existe encore.
     const recovery = await loadRecovery();
@@ -254,8 +269,10 @@ export const useDocStore = create<DocState>()((set, get) => ({
     const { [workspaceId]: _issues, ...issues } = get().issues;
 
     const open = get().open?.workspaceId === workspaceId ? null : get().open;
+    const homepage = get().homepage?.workspaceId === workspaceId ? null : get().homepage;
 
     set({
+      homepage,
       workspaces,
       trees,
       notesByWorkspace,
@@ -375,6 +392,48 @@ export const useDocStore = create<DocState>()((set, get) => ({
     const { open } = get();
     if (open?.workspaceId === recovery.workspaceId && open.path === recovery.path) {
       set({ draft: recovery.draft, recovery: null });
+    }
+  },
+
+  setHomepage(workspaceId, path) {
+    set({
+      homepage: { workspaceId, path },
+      status: { text: `${path} est maintenant la page d'accueil`, tone: 'info' },
+    });
+    void persist(get);
+  },
+
+  clearHomepage() {
+    set({ homepage: null, status: { text: "Page d'accueil retirée", tone: 'info' } });
+    void persist(get);
+  },
+
+  async openHomepage() {
+    const { homepage } = get();
+    // L'accueil se lit dans l'éditeur : depuis le graphe ou l'historique, on y revient.
+    const view = homeView(get().view);
+
+    if (!homepage) {
+      if (!(await confirmLeave(get))) return;
+      set({ open: null, draft: '', persisted: '', conflict: null, viewedFile: null, view });
+      return;
+    }
+
+    const workspace = get().workspaces.find((candidate) => candidate.id === homepage.workspaceId);
+    if (workspace?.status !== 'ready') {
+      set({
+        status: {
+          text: `Page d'accueil indisponible : le workspace ${workspace?.name ?? 'lié'} n'est pas accessible.`,
+          tone: 'error',
+        },
+      });
+      return;
+    }
+
+    await get().openNote(homepage.workspaceId, homepage.path);
+    const { open } = get();
+    if (open?.workspaceId === homepage.workspaceId && open.path === homepage.path) {
+      set({ view, viewedFile: null });
     }
   },
 
@@ -510,6 +569,10 @@ export const useDocStore = create<DocState>()((set, get) => ({
       if (viewedFile?.workspaceId === workspaceId && viewedFile.path === path) {
         set({ viewedFile: null });
       }
+      if (isHomepage(get().homepage, workspaceId, path)) {
+        set({ homepage: null });
+        void persist(get);
+      }
       await get().refreshWorkspace(workspaceId);
       set({ status: { text: `${path} supprimé`, tone: 'info' } });
     } catch (error) {
@@ -536,6 +599,11 @@ export const useDocStore = create<DocState>()((set, get) => ({
       }
       if (viewedFile?.workspaceId === workspaceId && viewedFile.path === from) {
         set({ viewedFile: { workspaceId, path: target } });
+      }
+      // La page d'accueil suit son fichier, sinon elle pointerait dans le vide.
+      if (isHomepage(get().homepage, workspaceId, from)) {
+        set({ homepage: { workspaceId, path: target } });
+        void persist(get);
       }
 
       // Les liens vers l'ancien nom ne sont pas réécrits : les wiki-links
@@ -604,8 +672,51 @@ async function confirmLeave(get: GetState): Promise<boolean> {
   return after.open === open && after.draft === after.persisted;
 }
 
+function isHomepage(homepage: HomepageRef | null, workspaceId: string, path: string): boolean {
+  return homepage?.workspaceId === workspaceId && homepage.path === path;
+}
+
+/** Vue dans laquelle afficher la page d'accueil : l'une des vues du document. */
+function homeView(view: EditorView): EditorView {
+  return view === 'graph' || view === 'history' ? 'wysiwyg' : view;
+}
+
+/**
+ * Ouvre la page d'accueil au démarrage. Un lien devenu invalide (workspace
+ * indisponible, fichier déplacé hors de l'application) n'est pas supprimé : le
+ * disque peut revenir. On le signale sans bloquer, et l'écran reste vide.
+ */
+async function openHomepageAtLaunch(set: SetState, get: GetState): Promise<void> {
+  const { homepage, workspaces } = get();
+  if (!homepage) return;
+
+  const workspace = workspaces.find((candidate) => candidate.id === homepage.workspaceId);
+  if (workspace?.status !== 'ready') {
+    set({
+      status: {
+        text: `Page d'accueil indisponible : le workspace ${workspace?.name ?? 'lié'} n'est pas accessible.`,
+        tone: 'info',
+      },
+    });
+    return;
+  }
+
+  await loadNote(set, homepage.workspaceId, homepage.path, (reason) => ({
+    text: `Page d'accueil introuvable (${homepage.path}) : ${reason}`,
+    tone: 'info',
+  }));
+}
+
 /** Charge une note depuis le disque, sans se soucier du brouillon en cours. */
-async function loadNote(set: SetState, workspaceId: string, path: string): Promise<void> {
+async function loadNote(
+  set: SetState,
+  workspaceId: string,
+  path: string,
+  failure: (reason: string) => StatusMessage = (reason) => ({
+    text: `Ouverture impossible : ${reason}`,
+    tone: 'error',
+  }),
+): Promise<void> {
   try {
     const raw = await manager.readRaw(workspaceId, path);
     const entry: OpenDocument = { workspaceId, path };
@@ -626,7 +737,7 @@ async function loadNote(set: SetState, workspaceId: string, path: string): Promi
       ].slice(0, 12),
     }));
   } catch (error) {
-    set({ status: { text: `Ouverture impossible : ${describeError(error)}`, tone: 'error' } });
+    set({ status: failure(describeError(error)) });
   }
 }
 
@@ -720,6 +831,7 @@ async function loadDemoWorkspaces(set: SetState, get: GetState): Promise<void> {
   set({
     workspaces: [notes, alpha],
     activeWorkspaceId: notes.id,
+    homepage: { workspaceId: notes.id, path: 'index.mdx' },
     status: {
       text: 'Mode démonstration (navigateur) : les workspaces sont en mémoire, rien n’est écrit sur le disque.',
       tone: 'info',
@@ -728,7 +840,7 @@ async function loadDemoWorkspaces(set: SetState, get: GetState): Promise<void> {
 
   await get().refreshWorkspace(notes.id);
   await get().refreshWorkspace(alpha.id);
-  await get().openNote(notes.id, 'index.mdx');
+  await get().openHomepage();
 }
 
 function markUnavailable(set: SetState, workspaceId: string, error: string): void {
@@ -784,6 +896,7 @@ async function persist(get: GetState): Promise<void> {
       ...(color ? { color } : {}),
     })),
     activeWorkspaceId: state.activeWorkspaceId,
+    homepage: state.homepage,
   });
 }
 
