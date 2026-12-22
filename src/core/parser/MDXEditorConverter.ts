@@ -7,8 +7,8 @@
  * ouverture, et le diff Git devient illisible.
  *
  * Corollaire assumé : tout ce que le modèle de blocs ne sait pas représenter
- * fidèlement (JSX, code avec langage, listes imbriquées, tableaux hors forme
- * GFM) part dans un bloc `mdx` brut plutôt que d'être approximé. Mieux vaut un
+ * fidèlement (JSX, code avec langage, listes de plus de trois niveaux,
+ * tableaux hors forme GFM) part dans un bloc `mdx` brut plutôt que d'être approximé. Mieux vaut un
  * bloc monospace qu'une conversion destructrice.
  */
 
@@ -21,11 +21,12 @@ import {
   type MarkdownFormat,
 } from './textColor';
 import { buildCodeMask } from './MDXParser';
+import { listItems, listRows, listToMarkdown, parseNestedList, type ListData } from './nestedList';
 
 export type EditorBlock =
   | { type: 'header'; data: { text: string; level: number } }
   | { type: 'paragraph'; data: { text: string } }
-  | { type: 'list'; data: { style: 'ordered' | 'unordered'; items: string[] } }
+  | { type: 'list'; data: ListData }
   | { type: 'checklist'; data: { items: Array<{ text: string; checked: boolean }> } }
   | { type: 'quote'; data: { text: string; caption: string } }
   | { type: 'image'; data: { src: string; alt: string } }
@@ -321,8 +322,7 @@ function consumeList(lines: string[], start: number, blocks: EditorBlock[]): num
     const line = lines[index]!;
     if (line.trim() === '') break;
 
-    // Un item indenté signale une liste imbriquée : le tool Editor.js v1 est à
-    // plat, on bascule le bloc entier en brut pour ne rien aplatir.
+    // Un item indenté signale une liste imbriquée, lue d'un bloc plus bas.
     if (/^\s+/.test(line)) {
       if (UNORDERED_ITEM.test(line.trimStart()) || ORDERED_ITEM.test(line.trimStart())) {
         nested = true;
@@ -342,7 +342,19 @@ function consumeList(lines: string[], start: number, blocks: EditorBlock[]): num
   }
 
   if (nested) {
-    blocks.push({ type: 'mdx', data: { code: collected.join('\n') } });
+    const list = parseNestedList(collected);
+    blocks.push(
+      list
+        ? {
+            type: 'list',
+            data: {
+              style: ordered ? 'ordered' : 'unordered',
+              items: listItems(list.rows.map((row) => ({ ...row, text: markdownToHtml(row.text) }))),
+              layout: list.layout,
+            },
+          }
+        : { type: 'mdx', data: { code: collected.join('\n') } },
+    );
   } else if (collected.every((line) => TASK_ITEM.test(line))) {
     blocks.push({
       type: 'checklist',
@@ -445,12 +457,8 @@ export function blocksToMdx(blocks: EditorBlock[], format: MarkdownFormat = 'mdx
         chunks.push(htmlToMarkdown(block.data.text));
         break;
       case 'list': {
-        const lines = block.data.items.map((item, position) =>
-          block.data.style === 'ordered'
-            ? `${position + 1}. ${htmlToMarkdown(item)}`
-            : `- ${htmlToMarkdown(item)}`,
-        );
-        chunks.push(lines.join('\n'));
+        const rows = listRows(block.data).map((row) => ({ ...row, text: htmlToMarkdown(row.text) }));
+        chunks.push(listToMarkdown(rows, block.data.layout));
         break;
       }
       case 'checklist':

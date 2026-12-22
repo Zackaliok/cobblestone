@@ -2,7 +2,6 @@ import Delimiter from '@editorjs/delimiter';
 import type { ToolboxConfig, ToolboxConfigEntry } from '@editorjs/editorjs';
 import Header from '@editorjs/header';
 import InlineCode from '@editorjs/inline-code';
-import List from '@editorjs/list';
 import Marker from '@editorjs/marker';
 import Quote from '@editorjs/quote';
 
@@ -10,6 +9,7 @@ import type { SearchableCommand } from '../../core/editor/slashCommands';
 import { CalloutTool } from './CalloutTool';
 import { ChecklistTool } from './ChecklistTool';
 import { ImageTool, type ImageToolConfig } from './ImageTool';
+import { ICON_ORDERED_LIST, ICON_UNORDERED_LIST, ListTool } from './ListTool';
 import { MdxBlockTool } from './MdxBlockTool';
 import { TableTool } from './TableTool';
 import { TextColorTool } from './TextColorTool';
@@ -53,12 +53,6 @@ const HEADING_LEVELS = [1, 2, 3, 4];
 
 const textIcon = (label: string): string => `<span class="block-text-icon">${label}</span>`;
 
-const ICON_ORDERED_LIST =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">' +
-  '<path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M11 7h7M11 12h7M11 17h7"/>' +
-  '<path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" ' +
-  'd="M5.5 5.5 7 4.8v4.4M5.6 14.2c.3-.5.8-.8 1.4-.8.7 0 1.2.4 1.2 1 0 .9-1.4 1.6-2.6 3h2.7"/></svg>';
-
 /** Icône du paragraphe dans le menu « / » (Editor.js garde la sienne dans « + »). */
 const ICON_PARAGRAPH = textIcon('T');
 
@@ -80,10 +74,10 @@ export function editorTools(imageConfig?: ImageToolConfig): Record<string, ToolS
       })),
     },
     list: {
-      class: List,
+      class: ListTool,
       inlineToolbar: true,
       toolbox: [
-        { title: 'Liste à puces', icon: List.toolbox.icon, data: { style: 'unordered' } },
+        { title: 'Liste à puces', icon: ICON_UNORDERED_LIST, data: { style: 'unordered' } },
         { title: 'Liste numérotée', icon: ICON_ORDERED_LIST, data: { style: 'ordered' } },
       ],
     },
