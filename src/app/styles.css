@@ -2067,6 +2067,44 @@ button {
   color: var(--text-faint);
 }
 
+/* Listes (ListTool) : des `<li>` tous frères, dont `data-depth` donne le
+   retrait. Les numéros (`data-number`) sont dessinés en `::before`, la
+   numérotation native comptant aussi les sous-éléments. */
+.cdx-list {
+  margin: 0;
+  padding-left: 40px;
+  outline: none;
+}
+
+.cdx-list__item {
+  position: relative;
+  padding: 5.5px 0 5.5px 3px;
+  line-height: 1.6em;
+  list-style: disc;
+}
+
+.cdx-list__item[data-depth='1'] {
+  margin-left: 26px;
+  list-style: circle;
+}
+
+.cdx-list__item[data-depth='2'] {
+  margin-left: 52px;
+  list-style: square;
+}
+
+.cdx-list__item[data-style='ordered'] {
+  list-style: none;
+}
+
+.cdx-list__item[data-style='ordered']::before {
+  content: attr(data-number) '.';
+  position: absolute;
+  right: 100%;
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
 /* Liste de tâches (ChecklistTool) : une seule zone éditable, un `<div>` par
    élément ; la case est dessinée en `::before` dans la marge de gauche. */
 .cdx-checklist {

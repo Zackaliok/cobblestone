@@ -79,10 +79,31 @@ describe('mdxToBlocks', () => {
     ]);
   });
 
-  it('bascule une liste imbriquée en brut plutôt que de l’aplatir', () => {
-    const source = '- un\n  - imbriqué\n- deux';
-    const blocks = mdxToBlocks(source);
-    expect(blocks[0]?.type).toBe('mdx');
+  it('reconnaît une liste imbriquée, chaque sous-élément portant son niveau', () => {
+    const [block] = mdxToBlocks('- un\n  1. **sous**\n     - fond\n- deux');
+    expect(block).toMatchObject({
+      type: 'list',
+      data: {
+        style: 'unordered',
+        items: [
+          'un',
+          { text: '<b>sous</b>', depth: 1, style: 'ordered' },
+          { text: 'fond', depth: 2, style: 'unordered' },
+          'deux',
+        ],
+      },
+    });
+  });
+
+  it.each([
+    ['quatre niveaux', '- a\n  - b\n    - c\n      - d'],
+    ['retraits irréguliers', '- a\n  - b\n- c\n   - d'],
+    ['sous-élément trop peu indenté', '1. a\n  - b'],
+    ['numérotation libre', '- a\n  3. b\n  4. c'],
+    ['cases à cocher', '- [ ] a\n  - [x] b'],
+    ['élément vide', '- a\n  - '],
+  ])('garde en MDX brut une liste imbriquée à %s', (_label, source) => {
+    expect(mdxToBlocks(source)).toEqual([{ type: 'mdx', data: { code: source } }]);
   });
 
   it('numérote les listes ordonnées', () => {
@@ -99,6 +120,12 @@ describe('aller-retour', () => {
     ['titres et paragraphe', '# Titre\n\nDu texte.'],
     ['liste à puces', '- un\n- deux'],
     ['liste ordonnée', '1. un\n2. deux'],
+    ['liste imbriquée', '- a\n  - b\n    - c\n  - d\n- e'],
+    ['liste ordonnée imbriquée', '1. a\n   1. b\n      1. c\n   2. d\n2. e'],
+    ['listes mélangées', '1. a\n   - b\n     1. c\n2. d'],
+    ['liste imbriquée à quatre espaces', '- a\n    - b\n        - c'],
+    ['liste imbriquée à tabulations', '- a\n\t- b\n\t\t- c'],
+    ['liste imbriquée à autres marqueurs', '* a\n  + b\n    1) c'],
     ['citation', '> une citation'],
     ['code avec langage', '```ts\nconst a = 1;\n```'],
     ['JSX', '<Accordion title="Détails">\n  Contenu\n</Accordion>'],
