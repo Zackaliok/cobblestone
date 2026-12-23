@@ -160,6 +160,83 @@ export function setTaskChecked(source: string, index: number, checked: boolean):
 }
 
 // ---------------------------------------------------------------------------
+// Wiki-links
+// ---------------------------------------------------------------------------
+
+const WIKI_LINK = /\[\[([^\][\n]+)\]\]/g;
+
+/**
+ * Transforme `[[cible|libellé]]` en `<WikiLink … />` avant compilation.
+ *
+ * Les occurrences situées dans du code sont laissées intactes : une page qui
+ * documente la syntaxe des wiki-links doit pouvoir l'écrire sans la déclencher.
+ * Celles d'une balise (`<Accordion title="Voir [[page]]">`) aussi : une balise
+ * dans un attribut ferait échouer la compilation. C'est au composant de les
+ * interpréter, avec `splitWikiLinks`.
+ */
+export function replaceWikiLinks(source: string): string {
+  const mask = buildCodeMask(source);
+  maskTags(source, mask);
+
+  let result = '';
+  let cursor = 0;
+
+  for (const match of source.matchAll(WIKI_LINK)) {
+    if (mask[match.index]) continue;
+
+    const { target, label } = parseWikiLink(match[1]!);
+    result += source.slice(cursor, match.index);
+    result += `<WikiLink target="${escapeAttribute(target)}" label="${escapeAttribute(label)}" />`;
+    cursor = match.index + match[0].length;
+  }
+
+  return result + source.slice(cursor);
+}
+
+/** Découpe un texte brut (titre d'un `Accordion`) en morceaux de texte et wiki-links. */
+export function splitWikiLinks(text: string): Array<string | { target: string; label: string }> {
+  const parts: Array<string | { target: string; label: string }> = [];
+  let cursor = 0;
+
+  for (const match of text.matchAll(WIKI_LINK)) {
+    if (match.index > cursor) parts.push(text.slice(cursor, match.index));
+    parts.push(parseWikiLink(match[1]!));
+    cursor = match.index + match[0].length;
+  }
+
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts;
+}
+
+function parseWikiLink(inner: string): { target: string; label: string } {
+  const pipe = inner.indexOf('|');
+  const target = (pipe === -1 ? inner : inner.slice(0, pipe)).trim();
+  return { target, label: pipe === -1 ? target : inner.slice(pipe + 1).trim() };
+}
+
+function escapeAttribute(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+/** Masque l'intérieur des balises ouvrantes, attributs compris. */
+function maskTags(source: string, mask: boolean[]): void {
+  for (let index = source.indexOf('<'); index !== -1; index = source.indexOf('<', index + 1)) {
+    if (mask[index] || isEscaped(source, index)) continue;
+
+    TAG_OPENING.lastIndex = index;
+    const tag = TAG_OPENING.exec(source);
+    if (!tag || tag[1]) continue;
+
+    const end = findTagEnd(source, TAG_OPENING.lastIndex);
+    // Une ligne vide avant le `>` : ce `<` était du texte (`si a <b`), pas une balise.
+    if (end === -1 || /\n[ \t]*\r?\n/.test(source.slice(index, end))) continue;
+
+    mask.fill(true, index, end + 1);
+    index = end;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Fichiers .md
 // ---------------------------------------------------------------------------
 
@@ -265,7 +342,7 @@ export function styleAttributeToJsx(tag: string): string {
 }
 
 /** Position du `>` qui ferme la balise, en sautant chaînes et expressions d'attributs ; -1 si absent. */
-function findTagEnd(source: string, from: number): number {
+export function findTagEnd(source: string, from: number): number {
   let quote: string | null = null;
   let depth = 0;
 
