@@ -20,6 +20,7 @@ import {
   startsWithColorSpan,
   type MarkdownFormat,
 } from './textColor';
+import { findTagEnd } from './extendedMarkdown';
 import { buildCodeMask } from './MDXParser';
 
 export type EditorBlock =
@@ -191,40 +192,27 @@ function consumeFencedCode(
 }
 
 /**
- * Consomme un composant JSX. On cherche la balise fermante correspondante ;
- * une balise auto-fermante tient sur son seul groupe de lignes.
+ * Consomme un composant JSX jusqu'à sa balise fermante, qui peut être sur la
+ * même ligne (`<Callout type="info">Texte</Callout>`) ; une balise
+ * auto-fermante tient sur son seul groupe de lignes. Sans balise fermante
+ * (`<br>`, `<https://…>`), le bloc s'arrête à la première ligne vide plutôt que
+ * d'avaler la suite du document.
  */
 function consumeJsx(lines: string[], start: number, blocks: EditorBlock[]): number {
   const match = JSX_OPEN.exec(lines[start]!);
   if (!match) return consumeRawChunk(lines, start, blocks);
 
   const tag = match[1]!;
-  const closing = `</${tag}>`;
-  const collected: string[] = [];
-  let index = start;
-  let selfClosing = false;
-
+  const rest = lines.slice(start).join('\n');
   // La balise ouvrante peut s'étaler sur plusieurs lignes (attributs longs).
-  while (index < lines.length) {
-    const line = lines[index]!;
-    collected.push(line);
-    index += 1;
-    if (line.includes('/>')) {
-      selfClosing = true;
-      break;
-    }
-    if (line.includes('>')) break;
-  }
+  const openEnd = findTagEnd(rest, match[0].length);
+  if (openEnd === -1) return consumeRawChunk(lines, start, blocks);
 
-  if (!selfClosing) {
-    while (index < lines.length) {
-      const line = lines[index]!;
-      collected.push(line);
-      index += 1;
-      if (line.includes(closing)) break;
-    }
-  }
+  const end = rest[openEnd - 1] === '/' ? openEnd : rest.indexOf(`</${tag}>`, openEnd);
+  if (end === -1) return consumeRawChunk(lines, start, blocks);
 
+  const index = start + rest.slice(0, end).split('\n').length;
+  const collected = lines.slice(start, index);
   const code = collected.join('\n');
   const callout = tag === 'Callout' ? parseSimpleCallout(collected) : null;
   blocks.push(callout ?? { type: 'mdx', data: { code } });

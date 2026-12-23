@@ -61,6 +61,31 @@ describe('mdxToBlocks', () => {
     expect(mdxToBlocks(source)).toEqual([{ type: 'mdx', data: { code: source } }]);
   });
 
+  it('arrête un composant écrit sur une ligne à sa balise fermante', () => {
+    for (const line of [
+      '<Callout type="info">Texte</Callout>',
+      '<Accordion title="a > b">Texte</Accordion>',
+    ]) {
+      const source = `${line}\n\n## Suite\n\n<Callout type="info">\n  Autre\n</Callout>`;
+      const blocks = mdxToBlocks(source);
+      expect(blocks.map((block) => block.type)).toEqual(['mdx', 'header', 'callout']);
+      expect(blocks[0]).toEqual({ type: 'mdx', data: { code: line } });
+      expect(roundTrip(source)).toBe(source);
+    }
+  });
+
+  it('ne prend pas un <br /> du contenu pour la fin du composant', () => {
+    const code = '<Accordion title="Titre">a<br />b\n\nc\n</Accordion>';
+    expect(mdxToBlocks(`${code}\n\nSuite`)[0]).toEqual({ type: 'mdx', data: { code } });
+  });
+
+  it('n’avale pas la suite après une balise jamais refermée', () => {
+    for (const line of ['<br>', '<https://exemple.fr>', '<Callout type="info">Texte']) {
+      const blocks = mdxToBlocks(`${line}\n\n## Suite`);
+      expect(blocks.map((block) => block.type)).toEqual(['mdx', 'header']);
+    }
+  });
+
   it('reconnaît un tableau GFM comme bloc éditable', () => {
     const source = '| a | **b** |\n|---|---|\n| 1 | 2 |';
     expect(mdxToBlocks(source)).toEqual([
