@@ -101,6 +101,11 @@ interface DocState {
    */
   renameWorkspace(workspaceId: string, name: string): string | null;
   refreshWorkspace(workspaceId: string): Promise<void>;
+  /**
+   * Actualisation demandée par l'utilisateur (#77) : relit tout le workspace,
+   * puis le document ouvert s'il en fait partie, et le confirme par un message.
+   */
+  reloadWorkspace(workspaceId: string): Promise<void>;
 
   openNote(workspaceId: string, path: string): Promise<void>;
   followLink(link: WikiLink, fromWorkspaceId: string): Promise<void>;
@@ -314,6 +319,19 @@ export const useDocStore = create<DocState>()((set, get) => ({
     })();
     refreshRuns.set(workspaceId, run);
     return run;
+  },
+
+  async reloadWorkspace(workspaceId) {
+    await get().refreshWorkspace(workspaceId);
+
+    // Dossier inaccessible (déjà signalé dans la barre latérale) ou workspace
+    // retiré pendant le scan : rien n'a été actualisé.
+    const workspace = get().workspaces.find((candidate) => candidate.id === workspaceId);
+    if (workspace?.status !== 'ready') return;
+
+    set({ status: { text: `Fichiers de « ${workspace.name} » actualisés`, tone: 'info' } });
+    // En dernier : si le document ouvert est rechargé, c'est ce message qui compte.
+    if (get().open?.workspaceId === workspaceId) await get().checkExternalChanges();
   },
 
   async openNote(workspaceId, path) {

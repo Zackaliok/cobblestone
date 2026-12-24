@@ -34,7 +34,11 @@ export function Sidebar() {
         </p>
       )}
 
-      <NewNoteRow workspaceId={workspace.id} />
+      <div className="sidebar__toolbar">
+        <NewNoteRow workspaceId={workspace.id} />
+        {/* `key` : l'état « en cours » appartient à un workspace, pas au bouton. */}
+        <RefreshButton key={workspace.id} workspaceId={workspace.id} />
+      </div>
 
       {issues?.truncated && (
         <p className="sidebar__alert sidebar__alert--soft">
@@ -319,6 +323,48 @@ function FileActions({
         🗑
       </button>
     </span>
+  );
+}
+
+/** Relit tous les fichiers du workspace, si la surveillance du dossier a manqué un changement. */
+function RefreshButton({ workspaceId }: { workspaceId: string }) {
+  const reloadWorkspace = useDocStore((state) => state.reloadWorkspace);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await reloadWorkspace(workspaceId);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className={refreshing ? 'sidebar__refresh is-refreshing' : 'sidebar__refresh'}
+      title="Actualiser les fichiers du workspace"
+      aria-label="Actualiser les fichiers du workspace"
+      aria-busy={refreshing}
+      disabled={refreshing}
+      onClick={() => void refresh()}
+    >
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.7" />
+        <path d="M13.5 2.2v3.5H10" />
+      </svg>
+    </button>
   );
 }
 

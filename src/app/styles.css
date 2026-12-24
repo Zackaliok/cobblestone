@@ -380,9 +380,16 @@ button {
   color: #f0d4a8;
 }
 
+.sidebar__toolbar {
+  display: flex;
+  gap: 6px;
+  margin: 0 10px 8px;
+}
+
 .sidebar__new,
 .sidebar__new-input {
-  margin: 0 10px 8px;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 6px 10px;
   border-radius: var(--radius);
   border: 1px dashed var(--border-strong);
@@ -390,7 +397,6 @@ button {
   color: var(--text-dim);
   font-size: 13px;
   text-align: left;
-  width: calc(100% - 20px);
 }
 
 .sidebar__new:hover {
@@ -403,6 +409,32 @@ button {
   color: var(--text);
   outline: none;
   font-family: var(--mono);
+}
+
+.sidebar__refresh {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-dim);
+}
+
+.sidebar__refresh:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.sidebar__refresh.is-refreshing svg {
+  animation: sidebar-refresh 0.8s linear infinite;
+}
+
+@keyframes sidebar-refresh {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* --- arborescence -------------------------------------------------------- */
