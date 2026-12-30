@@ -23,10 +23,12 @@ import {
   isPlainMarkdown,
   rehypeTaskListIndex,
   remarkExtendedMarkdown,
+  replaceWikiLinks,
   setTaskChecked,
+  splitWikiLinks,
 } from '../../core/parser/extendedMarkdown';
 import { resolveImagePath } from '../../core/filesystem/FileSystem';
-import { buildCodeMask, parseFrontmatter, slugifyHeading } from '../../core/parser/MDXParser';
+import { parseFrontmatter, slugifyHeading } from '../../core/parser/MDXParser';
 import { useWorkspaceImage } from '../images';
 import { useDocStore } from '../store/DocStore';
 import { EmptyState } from './Editor';
@@ -124,61 +126,29 @@ export function Preview() {
   );
 }
 
-/**
- * Transforme `[[cible|libellé]]` en `<WikiLink … />` avant compilation.
- *
- * Les occurrences situées dans du code sont laissées intactes : une page qui
- * documente la syntaxe des wiki-links doit pouvoir l'écrire sans la déclencher.
- */
-export function replaceWikiLinks(source: string): string {
-  const mask = buildCodeMask(source);
-  const pattern = /\[\[([^\][\n]+)\]\]/g;
-
-  let result = '';
-  let cursor = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = pattern.exec(source)) !== null) {
-    if (mask[match.index]) continue;
-
-    const inner = match[1]!;
-    const pipe = inner.indexOf('|');
-    const target = (pipe === -1 ? inner : inner.slice(0, pipe)).trim();
-    const label = pipe === -1 ? target : inner.slice(pipe + 1).trim();
-
-    result += source.slice(cursor, match.index);
-    result += `<WikiLink target="${escapeAttribute(target)}" label="${escapeAttribute(label)}" />`;
-    cursor = match.index + match[0].length;
-  }
-
-  return result + source.slice(cursor);
-}
-
-function escapeAttribute(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-}
-
 function useMDXComponentMap(): MDXComponents {
   const open = useDocStore((state) => state.open);
   const followLink = useDocStore((state) => state.followLink);
 
-  return useMemo<MDXComponents>(
-    () => ({
-      WikiLink: ({ target, label }: { target: string; label?: string }) => (
-        <button
-          type="button"
-          className="wiki-link"
-          onClick={() => {
-            if (!open) return;
-            void followLink(
-              { raw: `[[${target}]]`, ...parseTarget(target), offset: 0 },
-              open.workspaceId,
-            );
-          }}
-        >
-          {label ?? target}
-        </button>
-      ),
+  return useMemo<MDXComponents>(() => {
+    const WikiLink = ({ target, label }: { target: string; label?: string }) => (
+      <button
+        type="button"
+        className="wiki-link"
+        onClick={() => {
+          if (!open) return;
+          void followLink(
+            { raw: `[[${target}]]`, ...parseTarget(target), offset: 0 },
+            open.workspaceId,
+          );
+        }}
+      >
+        {label ?? target}
+      </button>
+    );
+
+    return {
+      WikiLink,
 
       Callout: ({ type = 'info', children }: { type?: string; children?: ReactNode }) => (
         <aside className={`callout callout--${type}`}>
@@ -191,7 +161,12 @@ function useMDXComponentMap(): MDXComponents {
 
       Accordion: ({ title, children }: { title?: string; children?: ReactNode }) => (
         <details className="accordion">
-          <summary>{title ?? 'Détails'}</summary>
+          <summary>
+            {/* Le titre est un attribut : ses wiki-links n'ont pas été remplacés dans la source. */}
+            {splitWikiLinks(title ?? 'Détails').map((part, index) =>
+              typeof part === 'string' ? part : <WikiLink key={index} {...part} />,
+            )}
+          </summary>
           <div className="accordion__body">{children}</div>
         </details>
       ),
@@ -252,9 +227,8 @@ function useMDXComponentMap(): MDXComponents {
       h2: (props: HeadingProps) => headingWithAnchor('h2', props),
       h3: (props: HeadingProps) => headingWithAnchor('h3', props),
       h4: (props: HeadingProps) => headingWithAnchor('h4', props),
-    }),
-    [open, followLink],
-  );
+    };
+  }, [open, followLink]);
 }
 
 function WorkspaceImage({

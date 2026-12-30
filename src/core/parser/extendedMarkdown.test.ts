@@ -11,7 +11,9 @@ import {
   isPlainMarkdown,
   rehypeTaskListIndex,
   remarkExtendedMarkdown,
+  replaceWikiLinks,
   setTaskChecked,
+  splitWikiLinks,
 } from './extendedMarkdown';
 import { blocksToMdx, mdxToBlocks } from './MDXEditorConverter';
 import { extractHeadings } from './MDXParser';
@@ -200,5 +202,38 @@ describe('styleAttributeToJsx', () => {
 
   it('laisse une balise sans style', () => {
     expect(styleAttributeToJsx('<span class="x">')).toBe('<span class="x">');
+  });
+});
+
+describe('wiki-links de l’aperçu', () => {
+  it('remplace les liens du texte, pas ceux du code', () => {
+    expect(replaceWikiLinks('Voir [[a|b]] et `[[c]]`')).toBe(
+      'Voir <WikiLink target="a" label="b" /> et `[[c]]`',
+    );
+  });
+
+  it('laisse les liens d’un attribut, et remplace ceux du contenu', async () => {
+    const source = '<Accordion title="Voir [[a|b]]">\n\n[[c]]\n\n</Accordion>';
+    const replaced = replaceWikiLinks(source);
+    expect(replaced).toBe(
+      '<Accordion title="Voir [[a|b]]">\n\n<WikiLink target="c" label="c" />\n\n</Accordion>',
+    );
+    await expect(render(replaced)).resolves.toContain('Voir [[a|b]]');
+  });
+
+  it('ne prend pas un `<` du texte pour une balise', () => {
+    const link = '<WikiLink target="p" label="p" />';
+    expect(replaceWikiLinks('si a <b et [[p]]\n\n> citation')).toBe(`si a <b et ${link}\n\n> citation`);
+    expect(replaceWikiLinks('a < b, [[p]] > c')).toBe(`a < b, ${link} > c`);
+  });
+
+  it('découpe un titre en texte et liens', () => {
+    expect(splitWikiLinks('Voir [[a|b]] puis [[c]]')).toEqual([
+      'Voir ',
+      { target: 'a', label: 'b' },
+      ' puis ',
+      { target: 'c', label: 'c' },
+    ]);
+    expect(splitWikiLinks('Détails')).toEqual(['Détails']);
   });
 });
