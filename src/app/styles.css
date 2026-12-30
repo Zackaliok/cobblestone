@@ -82,9 +82,36 @@ button {
 }
 
 .app__header {
+  display: flex;
+  align-items: stretch;
   flex: 0 0 auto;
   border-bottom: 1px solid var(--border);
   background: var(--bg-raised);
+}
+
+.app__header .workspace-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Bouton d'accueil (#73), avant les onglets de workspaces. */
+.home-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  margin: 4px 0 4px 8px;
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+
+.home-button:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.home-button.is-active {
+  color: var(--accent);
 }
 
 .app__body {
@@ -478,6 +505,22 @@ button {
 .tree__action:hover {
   background: var(--border);
   color: var(--text);
+}
+
+.tree__action.is-active {
+  color: var(--accent);
+}
+
+/* La page d'accueil reste repérable dans l'arborescence, survol ou non. */
+.tree__home-mark {
+  flex: 0 0 auto;
+  padding-right: 6px;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.tree__row:hover .tree__home-mark {
+  display: none;
 }
 
 .tree__action--danger:hover {
