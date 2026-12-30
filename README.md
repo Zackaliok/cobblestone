@@ -33,7 +33,7 @@ développé pour l'instant.
 | Graphe de connaissances (workspace / global), liens cassés, orphelines | ✅ |
 | Recherche full-text insensible aux accents | ✅ |
 | Historique Git local, en lecture seule | ✅ |
-| Rafraîchissement automatique quand les fichiers changent sur le disque | ✅ |
+| Rafraîchissement automatique quand les fichiers changent sur le disque, et bouton pour actualiser tout le workspace | ✅ |
 | Mise à jour automatique depuis les releases GitHub (voir `RELEASE.md`) | ✅ |
 | Mode serveur (wiki, LDAP, auto-commit) | ⛔ non développé |
 
