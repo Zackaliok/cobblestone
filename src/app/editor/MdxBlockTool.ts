@@ -23,7 +23,7 @@ const ICON_DIAGRAM = svg('<rect x="1.5" y="1.5" width="5" height="4" rx="1"/><re
  *
  * C'est la soupape du convertisseur : tout ce que le modèle de blocs ne sait
  * pas représenter fidèlement — JSX (`<Accordion>`), blocs de code avec langage,
- * listes imbriquées, tableaux hors forme GFM — atterrit ici, verbatim.
+ * listes de plus de trois niveaux, tableaux hors forme GFM — atterrit ici, verbatim.
  *
  * Le tool officiel `@editorjs/code` a été écarté pour cette raison : sa donnée
  * se réduit à `{ code }`, donc le langage d'une fence ```` ```ts ```` serait

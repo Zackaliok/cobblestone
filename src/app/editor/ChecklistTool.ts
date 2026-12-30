@@ -31,7 +31,7 @@ const ICON =
  * navigateur n'étend jamais une sélection au-delà de la zone où elle a
  * commencé, si bien qu'on ne pouvait sélectionner (copier, supprimer,
  * mettre en forme) le texte que d'un élément à la fois. Ici, comme dans
- * `@editorjs/list`, toute la liste est une seule zone éditable dont chaque
+ * `ListTool`, toute la liste est une seule zone éditable dont chaque
  * élément est un `<div>` ; la case est dessinée par CSS (`::before`) et ne
  * gêne donc ni la sélection ni les fusions natives d'éléments.
  *
